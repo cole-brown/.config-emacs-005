@@ -4,7 +4,7 @@
 ;; Maintainer: Cole Brown <code@brown.dev>
 ;; URL:        https://github.com/cole-brown/.config-emacs
 ;; Created:    2021-05-07
-;; Timestamp:  2026-10-05
+;; Timestamp:  2026-11-06
 ;;
 ;; These are not the GNU Emacs droids you're looking for.
 ;; We can go about our business.
@@ -20,7 +20,7 @@
 ;;         Don't forget to use Special Relativity for relative paths.
 ;;                                 ──────────
 ;;
-;; Paths. File, directory, relative, absolute...
+;; Paths. File, directory, relative, absolute, load, root...
 ;;
 ;; ---
 ;;
