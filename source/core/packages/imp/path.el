@@ -468,6 +468,27 @@ Resolve ./ from the current file and :/ from FEATURE's registered root."
         (t (imp-path path))))
 
 
+(defun imp--path-load-target (feature path &optional resolve)
+  "Return (NAME . FILE) for FEATURE and optional PATH at runtime.
+Apply RESOLVE, if supplied, to the expanded name before probing the
+filesystem for a loadable file.  Return nil for FILE on a miss."
+  (let ((expanded (if path
+                      (imp--path-expand-load-name feature path)
+                    (imp-path-of-feature feature))))
+    (unless (file-name-absolute-p expanded)
+      (imp--path-error 'imp--path-load-target
+                       "Cannot infer a path for %S. Specify :path or register a root."
+                       feature))
+    (let* ((name (if resolve (funcall resolve expanded) expanded))
+           (file (and name (imp-path-load-file name))))
+      ;; Only explicit paths can name a base directory.  Reuse a successful
+      ;; lookup so an extensionless file is located just once.
+      (when (and path name (not file) (not (string-suffix-p ".el" name)))
+        (setq name (imp-path name (string-join (imp-feature-split feature) "/"))
+              file (imp-path-load-file name)))
+      (cons (or name expanded) file))))
+
+
 (defun imp-path-for-load (feature &optional path)
   "Return an absolute path for loading FEATURE.
 
@@ -475,17 +496,7 @@ Without PATH, infer the path from a registered root or a `./' feature.
 Expand an explicit PATH with `imp--path-expand-load-name'.  Keep a .el
 filename or a path that `imp-path-load-file' locates on disk.  Otherwise
 append all of FEATURE's segments to the directory."
-  (if path
-      (let ((expanded (imp--path-expand-load-name feature path)))
-        (if (or (string-suffix-p ".el" expanded) (imp-path-load-file expanded))
-            expanded
-          (imp-path expanded (string-join (imp-feature-split feature) "/"))))
-    (let ((inferred (imp-path-of-feature feature)))
-      (unless (file-name-absolute-p inferred)
-        (imp--path-error 'imp-path-for-load
-                         "Cannot infer a path for %S. Specify :path or register a root."
-                         feature))
-      inferred)))
+  (car (imp--path-load-target feature path)))
 
 
 (defun imp-path-relative (root path)

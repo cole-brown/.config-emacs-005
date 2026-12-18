@@ -227,64 +227,42 @@ next value for the STATE."
                       handler))))))
 
 
+(cl-defun imp--load (feature &key (path nil supplied?) root multiplex optional (error t))
+  "Resolve and load FEATURE at runtime, returning nil for an optional miss.
+An explicit PATH must be a string.  Otherwise infer it from FEATURE.
+Apply MULTIPLEX before the final lookup.  Register ROOT only when a file
+was found, before evaluating that file.  ERROR controls missing-file errors."
+  (when (and supplied? (not (stringp path)))
+    (imp--path-error 'imp--load "Expected a path string for %S, got %S" feature path))
+  (let* ((feature (imp-feature-normalize feature))
+         (resolve (when (eq multiplex 'hash) #'imp--mux-path-find))
+         (target (imp--path-load-target feature path resolve))
+         (name (car target))
+         (file (cdr target)))
+    (cond (file
+           (when root
+             (imp-path-root-set root (imp-path-parent file)))
+           (when imp--debugging?
+             (imp--debug 'imp--load "load '%s' => '%s'" name file))
+           (imp-timing feature file
+             (load file (not error) 'nomessage 'nosuffix)))
+          (optional
+           (imp-timing-skip-optional-dne feature name)
+           nil)
+          (error
+           (imp--error 'imp--load "Cannot locate a file for %S at %S" feature name)))))
+
+
 (defun imp-parser-load (feature state)
-  "Actually load the file, maybe."
-  (let* ((funcname 'imp-parser-load)
-         ;; Handle STATE: `:path'
-         (path (plist-get state :path))
-         (path-load (plist-get state :path-load)))
-
-    ;; We really should have a `path' of some sorts now.
-    ;; NOTE: We may not have a `path-load' if eg file does not exist.
-    (unless (and (stringp path)
-                 (file-name-absolute-p path))
-      ;; TODO(stats): some imp timing thing to say that this thing errored?
-      (imp--error funcname
-                  `("Path is invalid or not absolute! "
-                    "path:'%s'")
-                  path))
-
-    ;; Deal with non-existent file.
-    (if (null path-load)
-        ;; Handle STATE: `:optional'
-        (if (plist-get state :optional)
-            ;; Optional load and file does not exist.
-            ;; Return sexprs that will skip the file
-            `((progn
-                ;; Skip w/ optional timing message.
-                (imp-timing-skip-optional-dne ',feature ,path)
-                ;; Return `nil' for load result.
-                nil))
-          ;; Else requried, so error?
-          ;; TODO(stats): Make some imp timing thing to say that this thing errored?
-          (imp--error funcname
-                      "Cannot find a file to load. path:'%s' -> load-path:'%s'"
-                      path
-                      path-load))
-
-      ;; Have a valid load path. Try loading it.
-
-      (when imp--debugging?
-        ;; `load' outputs:
-        ;; > "Loading /home/work/.config/emacs-sn004/core/modules/emacs/imp/init.el (source)... done"
-        (imp--debug funcname
-                    "load '%s' => '%s'"
-                    path
-                    path-load))
-
-      ;; Return sexprs that will time & load the file.
-      `((imp-timing
-            ',feature
-            ,path-load
-
-            ;; Actually do the load.
-            ;; Skip erroring out if STATE says so.
-            ;; Return the results of `load'.
-            (load ,path
-                  ;; Handle STATE: `:error'
-                  ',(when (not (plist-get state :error))
-                      'noerror)
-                  'nomessage))))))
+  "Emit one runtime load for FEATURE inside the guards built by the handlers."
+  (let ((root (plist-get state :root))
+        (mux (plist-get state :multiplex)))
+    `((imp--load ',feature
+                 ,@(when (plist-member state :path) `(:path ,(plist-get state :path)))
+                 ,@(when root `(:root ',root))
+                 ,@(when mux `(:multiplex ',mux))
+                 :optional ,(plist-get state :optional)
+                 :error ,(plist-get state :error)))))
 
 
 ;;------------------------------------------------------------------------------
@@ -296,7 +274,8 @@ next value for the STATE."
 ;;------------------------------
 
 (defun imp-parser-normalize-feature (feature)
-  (imp-feature-normalize feature))
+  "Normalize FEATURE syntax without consulting the runtime root registry."
+  (intern (string-join (imp--feature-normalize-chain feature) "/")))
 
 ;;------------------------------
 ;;;; `:disabled'
@@ -355,44 +334,33 @@ next value for the STATE."
 ;;------------------------------
 
 (defun imp-parser-normalize/:path (feature keyword args)
-  "Resolve the single explicit path in ARGS for FEATURE.
-Recognize directory shortcuts before looking up variables.  Evaluate a
-Lisp form once during normalization and require a string result."
-  (let* ((arg (imp-parser-args-only-one keyword args))
-         (path
-          (cond
-           ((stringp arg) arg)
-           ((memq arg '(pwd cwd current-dir current-directory working-dir working-directory))
-            "./")
-           ((memq arg '(feature root feature-root from-feature relative-to-feature))
-            ":/")
-           ((memq arg '(emacs .emacs .emacs.d)) user-emacs-directory)
-           ((symbolp arg)
-            (let ((name (symbol-name arg)))
-              (if (or (string-prefix-p "./" name) (string-prefix-p ":/" name))
-                  name
-                (and (boundp arg) (symbol-value arg)))))
-           ;; A list of path strings is not a function call.
-           ((and (consp arg) (or (symbolp (car arg)) (functionp (car arg))))
-            (eval arg)))))
-    (unless (stringp path)
+  "Return an unevaluated path expression for FEATURE.
+Validate the syntax of ARGS and translate directory shortcuts.  Variables
+and forms retain the caller's lexical scope and are evaluated at load time."
+  (let ((arg (imp-parser-args-only-one keyword args)))
+    (cond
+     ((stringp arg) arg)
+     ((memq arg '(pwd cwd current-dir current-directory working-dir working-directory))
+      "./")
+     ((memq arg '(feature root feature-root from-feature relative-to-feature))
+      ":/")
+     ((memq arg '(emacs .emacs .emacs.d)) 'user-emacs-directory)
+     ((and (symbolp arg) arg (not (eq arg t)))
+      (let ((name (symbol-name arg)))
+        (if (or (string-prefix-p "./" name) (string-prefix-p ":/" name))
+            name
+          arg)))
+     ((and (eq (car-safe arg) 'quote) (length= arg 2) (stringp (cadr arg)))
+      (cadr arg))
+     ((and (consp arg) (not (eq (car arg) 'quote))
+           (or (symbolp (car arg)) (eq (car-safe (car arg)) 'lambda)))
+      arg)
+     (t
       (imp--error 'imp-parser-normalize/:path
-                  "%S expects one path string for %S, got %S" keyword feature arg))
-    (imp-path-for-load feature path)))
+                  "%S expects one path expression for %S, got %S" keyword feature arg)))))
 
 
-(defun imp-parser-handler/:path (feature keyword arg rest state)
-  "Resolve multiplexing and record the path and located file in STATE."
-  (let* ((path (if (eq 'hash (plist-get state :multiplex))
-                   (imp--mux-path-find arg)
-                 arg))
-         (file (imp-path-load-file path)))
-    (unless file
-      (imp--error 'imp-parser-handler/:path
-                  "Cannot locate a file for %S at %S" feature arg))
-    (setq state (imp-parser-plist-maybe-put state keyword path))
-    (setq state (imp-parser-plist-maybe-put state :path-load file))
-    (imp-parser-process-keywords feature rest state)))
+(defalias 'imp-parser-handler/:path 'imp-parser-handle-state)
 
 ;;------------------------------
 ;;;; `:root'
@@ -405,15 +373,7 @@ Lisp form once during normalization and require a string result."
                 #'imp-parser-normalize-symbol-or-string)))
     (imp-feature-first (if (eq t root) feature root))))
 
-(defun imp-parser-handler/:root (feature keyword arg rest state)
-  ;; TODO(stats): Add root to stats?
-  (imp-parser-concat
-   ;; Add root before load happens so that subfeatures can use their root.
-   ;; Example: Loading `imp/init.el' will load all of imp's files, some of which
-   ;; expect imp's root path to exist.
-   `((imp-path-root-set ',arg
-                        ,(imp-path-parent (plist-get state :path-load))))
-   (imp-parser-process-keywords feature rest state)))
+(defalias 'imp-parser-handler/:root 'imp-parser-handle-state)
 
 ;;------------------------------
 ;;;; `:multiplex' `:mux'
@@ -588,7 +548,7 @@ FEATURES* is a list containing keywords `:and' and `:all', where
 no keyword implies `:all'."
   (cond
    ((imp-parser-non-nil-symbolp features*)
-    `((eval-after-load ',features* ',(macroexp-progn body))))
+    `((eval-after-load ',features* (lambda () ,@body))))
    ((and (consp features*)
          (memq (car features*) '(:or :any)))
     (cl-mapcan #'(lambda (x) (imp-parser-require-after-load x body))
@@ -716,6 +676,10 @@ no keyword implies `:all'."
 (defmacro imp (feature &rest args)
   "Load FEATURE.
 
+Expansion checks syntax and builds the load form.  Only when it runs
+do we evaluate the path, resolve roots and symlinks, and locate the file.
+A skipped declaration does no path work.
+
 Usage:
 
   (imp feature
@@ -728,7 +692,7 @@ Usage:
                to infer the path from a registered root or a `./' feature.
                Use `imp-path' to combine multiple segments into one path.
                PATH may be a string, a variable, or a form that evaluates
-               to a string during normalization.  Plain relative paths use
+               to a string once at runtime.  Plain relative paths use
                `default-directory'.  The following shortcuts are available.
 
                  - \"./\" or `pwd' uses the current file's directory.

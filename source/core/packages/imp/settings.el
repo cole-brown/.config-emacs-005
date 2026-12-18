@@ -92,9 +92,6 @@ then the expanded macros do their job silently."
   '(;; (KEYWORD DEFAULT-VALUE USAGE-PREDICATE)
     ;; TODO(stats): uncomment
     ;; (:stats t t)
-    (:path
-     (lambda (feature _args) (imp-path-for-load feature))
-     (lambda (feature args) (not (plist-member args :path))))
     (:error    t   t)
     (:optional nil t))
   "Default values for specified `imp' keywords.

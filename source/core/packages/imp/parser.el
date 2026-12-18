@@ -125,15 +125,11 @@ no more than once."
                                    (setq ,loaded t ,result ,arg))))
       ,@(funcall func `((funcall ,next))))))
 
-(defsubst imp-parser-normalize-value (keyword arg)
-  "Normalize the Lisp value given by ARG."
-  (cond ((null arg) nil)
-        ((eq t arg) t)
-        ((imp-parser-non-nil-symbolp arg)
-         `(symbol-value ',arg))
-        ((functionp arg)
-         `(funcall #',arg))
-        (t arg)))
+(defsubst imp-parser-normalize-value (_keyword arg)
+  "Preserve ARG's lexical scope and call literal functions at runtime."
+  (if (and (not (symbolp arg)) (functionp arg))
+      `(funcall #',arg)
+    arg))
 
 (defun imp-parser-normalize-eval (arg)
   "Eval ARG if a form/function. Otherwise return arg."
@@ -190,7 +186,7 @@ no more than once."
 (defun imp-parser-normalize-only-one-value-or-flag (feature keyword args)
   (if (null args)
       ;; keyword used as a flag (by itself; no value), so normalize to true.
-      '(t)
+      t
     (imp-parser-only-one keyword args
       #'imp-parser-normalize-value)))
 

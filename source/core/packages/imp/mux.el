@@ -228,7 +228,8 @@ If no imp-mux system hash in PATH, return just '(PATH)"
            (imp--mux-path? path))
       (let ((names (imp-path-split path))
             found? ; did we find a hash yet?
-            prefix ; path we're building for `car' of segments
+            ;; `imp-path-split' drops the leading directory separator.
+            (prefix (when (string-prefix-p "/" path) "/"))
             segments) ; return value: '(prefix imp-mux-system-hash-dir postfix)
         (while (and names (not found?))
           (let ((name (pop names)))
@@ -254,18 +255,13 @@ If no imp-mux system hash in PATH, return just '(PATH)"
 
 
 (defun imp--mux-path-find (path)
-  "Find this system's path given possibly mux'd absolute PATH."
-  (let ((mux-path (imp--mux-path-split path)))
-    (when (and (nth 0 mux-path) ; path root str exists
-               (nth 1 mux-path) ; path is mux'd
-               (file-exists-p (nth 0 mux-path))) ; path root exists in file system
-      (imp-path-join
-        (nth 0 mux-path)
-        (mapconcat #'identity
-                   (delq nil (list (nth 0 (directory-files (nth 0 mux-path) nil
-                                                          (imp--mux-system-rx) t))
-                                   (nth 2 mux-path)))
-                   "/")))))
+  "Resolve PATH on disk, returning nil if this system has no matching entry."
+  (when-let* ((parts (imp--mux-path-split path))
+              (base (car parts))
+              ((cadr parts))
+              ((file-directory-p base))
+              (match (car (directory-files base nil (imp--mux-system-rx) t))))
+    (imp-path-join base match (or (nth 2 parts) ""))))
 ;; (imp--mux-path-find (concat "/path/to/secret/mux/" imp--mux-placeholder))
 
 
