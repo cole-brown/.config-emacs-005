@@ -102,7 +102,7 @@ Example: '(imp example feature)")
 ;; Custom Variables
 ;;------------------------------------------------------------------------------
 
-(defconst imp--timing-format-load "loading %1$S..."
+(defconst imp--timing-format-load "loading %1$s..."
   "Format string for loading a filename.
 
 Args to this format string are:
@@ -111,7 +111,7 @@ Args to this format string are:
   3. File path:      /path/to/imp/+timing.el")
 
 
-(defconst imp--timing-format-skip "skip: %1$S"
+(defconst imp--timing-format-skip "skip: %1$s"
   "Format string for skipping loading of a required file.
 
 Args to this format string are:
@@ -796,6 +796,12 @@ don't signal an error if there is no match for SUBEXP in MATCHER."
     ;;------------------------------
     (push (imp--timing-mode-font-lock-keywords-element-create
            (rx "FAILED " (* nonl)) 0 ''error t)
+          flk)
+    ;; Apply this after status words so e.g. ./load keeps the path face.
+    ;; The punctuation rule above handles the trailing ellipsis last.
+    (push (imp--timing-mode-font-lock-keywords-element-create
+           (rx (or "loading " "skip: ") "./" (group (+ nonl)))
+           1 'font-lock-variable-name-face t)
           flk)
     (push (imp--timing-mode-font-lock-keywords-element-create
            rx/status/info

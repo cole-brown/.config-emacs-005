@@ -32,6 +32,25 @@
            (after-load-alist nil))
        ,@body)))
 
+(ert-deftest imp-package-test:/relative-feature-display ()
+  (imp-package-test--with-tree
+    (let ((imp-roots '((user "/tmp/user"))))
+      (imp-timing-mode)
+      (imp--timing-start 'user:/config/custom "custom.el")
+      (imp--timing-start './elisp/init "init.el")
+      (imp-timing-skip-optional-dne './+load/example "missing.el")
+      (should (equal (buffer-string)
+                     "├─loading user:/config/custom...
+├─loading ./elisp/init...
+├─skip: ./+load/example
+│ └─reason: optional file does not exist: missing.el"))
+      (font-lock-ensure)
+      (goto-char (point-min))
+      (dolist (path '("config/custom" "elisp/init" "+load/example"))
+        (should (search-forward path nil t))
+        (should-not (text-property-not-all (match-beginning 0) (point)
+                                           'face 'font-lock-variable-name-face))))))
+
 (ert-deftest imp-package-test:/declaration ()
   (imp-package-test--with-tree
     (let ((form (macroexpand-1 '(use-package cl-lib :config (ignore)))))
