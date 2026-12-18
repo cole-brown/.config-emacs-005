@@ -184,17 +184,6 @@ of the features imp has provided."
 
 
 ;;------------------------------------------------------------------------------
-;; Use-Package Integration
-;;------------------------------------------------------------------------------
-
-(defcustom use-package-always-imp t
-  "Treat every package as though it had specified using `:imp SEXP'.
-See also `use-package-defaults', which uses this value."
-  :group 'imp
-  :type 'sexp)
-
-
-;;------------------------------------------------------------------------------
 ;; Timing
 ;;------------------------------------------------------------------------------
 

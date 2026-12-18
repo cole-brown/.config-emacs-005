@@ -1,10 +1,10 @@
-;;; imp/package.el --- `imp' + `use-package' = `imp-use-package' -*- lexical-binding: t; -*-
+;;; imp/package.el --- Package timing and deferred configuration -*- lexical-binding: t; -*-
 ;;
 ;; Author:     Cole Brown <https://github.com/cole-brown>
 ;; Maintainer: Cole Brown <code@brown.dev>
 ;; URL:        https://github.com/cole-brown/.config-emacs
 ;; Created:    2022-04-20
-;; Timestamp:  2025-11-17
+;; Timestamp:  2026-12-17
 ;;
 ;; These are not the GNU Emacs droids you're looking for.
 ;; We can go about our business.
@@ -20,7 +20,8 @@
 ;;                            Free(ish) Shipping!
 ;;                                 ──────────
 ;;
-;; `imp' + `use-package' = "(wrong-type-argument number-or-marker-p imp)"
+;; With `use-package-compute-statistics' enabled, show declarations in
+;; the imp load tree.  Leave warning and error handling to `use-package'.
 ;;
 ;;; Code:
 
@@ -28,153 +29,58 @@
 (require 'seq)
 
 ;;------------------------------------------------------------------------------
-;; Use-Package: imp keyword
+;; Use-Package Timing
 ;;------------------------------------------------------------------------------
-;; https://www.gnu.org/software/emacs/manual/html_node/use-package/Creating-an-extension.html
 
-(defcustom imp-use-package-extension-enabled t
-  "Add `:imp' keyword to `use-package'?"
-  :group 'imp
-  :type '(boolean))
+(defvar use-package-statistics)
 
-;; TODO
-;; TODO So... how do I let users modify `imp-use-package-extension-enabled' before using it here?
-;; TODO   - Put all the customs into init.el or settings.el
-;; TODO
+(defvar imp--use-package-phase (make-hash-table :weakness 'key)
+  "Outermost phase being reported for each package's statistics table.")
 
-;; TODO
-;; TODO Make this an optional file?
-;; TODO
+(defvar imp--use-package-current nil
+  "Statistics table for the package currently producing warnings.")
 
-(with-eval-after-load 'use-package
+(defun imp--use-package-statistics (keyword name after)
+  "Show NAME and elapsed time from `use-package-statistics-gather'.
+Print the name before the declaration runs, even if it never finishes.
+Include configuration that runs after the declaration has returned."
+  (when (and (imp-timing-enabled?) (memq keyword '(:use-package :init :config)))
+    (let* ((stats (gethash name use-package-statistics))
+           (phase (gethash stats imp--use-package-phase)))
+      ;; Fold immediate :init and :config into the declaration.  A new
+      ;; declaration starts fresh even if the last one exited nonlocally.
+      (when (if after
+                (eq keyword phase)
+              (or (eq keyword :use-package) (null phase)))
+        (if after
+            (let ((duration (intern (format "%s-secs" keyword))))
+              (remhash stats imp--use-package-phase)
+              (imp--timing-message :leaf imp--timing-format-time
+                                   (float-time (gethash duration stats))))
+          (puthash stats keyword imp--use-package-phase)
+          (imp--timing-message :root "use-package %s%s..." name
+                               (if (eq keyword :use-package) "" (format " %s" keyword)))))
+      (setq imp--use-package-current (and (gethash stats imp--use-package-phase) stats)))))
 
-  (cond ((not imp-use-package-extension-enabled)
-         nil)
-        ((not (featurep 'use-package))
-         ;; We need `use-package' to be loaded for e.g. `imp--use-package-keyword-add'.
-         (imp--error "imp/package.el"
-                     "`use-package' feature not loaded. Add to init before `imp': (require 'use-package)"))
-        (t
-         (progn
-           ;;----------------------------
-           ;; Define our `use-package' extension.
-           ;;----------------------------
+(defun imp--use-package-warning (type message &optional level _buffer)
+  "Mirror errors reported by `use-package' without changing `display-warning'."
+  (when (and (memq level '(:error :emergency))
+             (eq (if (consp type) (car type) type) 'use-package)
+             (imp-timing-enabled?)
+             ;; Emacs calls `display-warning' again after startup for warnings
+             ;; already logged in the tree during init.
+             (not (backtrace-frame 0 #'display-delayed-warnings)))
+    ;; A missing file ends the branch even though use-package still reports
+    ;; elapsed time.  A caught :init or :config error can have more siblings.
+    (when (string-prefix-p "Cannot load " message)
+      (remhash imp--use-package-current imp--use-package-phase)
+      (setq imp--use-package-current nil))
+    (imp--timing-message (if imp--use-package-current :branch :leaf)
+                         "FAILED %s" message)))
 
-           (defconst imp--use-package-keyword :imp
-             "imp's keyword for `use-package'.")
-
-
-           (defun imp--use-package-init-default ()
-             "Idempotently add `use-package-always-imp' to `use-package-defaults'."
-             (add-to-list 'use-package-defaults
-                          (list imp--use-package-keyword t)
-                          :append))
-           ;; (imp--use-package-init-default)
-           ;; use-package-defaults
-
-
-           (defun imp--use-package-init-keyword ()
-             "Idempotently add imp's keyword to `use-package-keywords'."
-             (unless (and (bound-and-true-p use-package-keywords)
-                          (memq imp--use-package-keyword use-package-keywords))
-
-               ;; Demand to be in front of the line so we can time every millisecond.
-               (push imp--use-package-keyword use-package-keywords)
-
-               ;; ;; inject into middle of list:
-               ;; (seq-concatenate 'list
-               ;;                  (seq-take-while (lambda (k) (not (eq k :init))) use-package-keywords)
-               ;;                  '(:imp)
-               ;;                  (seq-drop-while (lambda (k) (not (eq k :init))) use-package-keywords))
-               ))
-           ;; use-package-keywords
-           ;; (imp--use-package-init-keyword)
-
-           (defun imp--use-package-init ()
-             "Idempotently initialize `:imp' keyword for `use-package'."
-             (imp--use-package-init-keyword)
-             (imp--use-package-init-default))
-
-
-           (defalias 'use-package-normalize/:imp 'use-package-normalize-predicate
-             "Normalize `imp' args to boolean.")
-
-
-           (defun use-package-handler/:imp (name keyword arg rest state)
-             "Resolve `use-package' keyword `:imp'.
-
-Given this example:
-  (use-package example-foo
-    :imp
-    :init
-    (message \"init\")
-    :config
-    (message \"config\"))
-
-NAME is the package's symbol.
-  - eg: `example-foo'
-
-KEYWORD is `:imp'.
-  - eg: `:imp'
-
-ARG is the return value from `use-package-normalize/:imp'.
-  - eg: t
-
-REST is a list of remaining `use-package' keywords & arg lists.
-  - eg: (:ensure (t) :catch t :init ((message \"init\")) :load (example-foo) :config ((message \"config\")))
-
-STATE is a plist of shit from other handlers that you can add to for other handlers.
-  - eg: From function `use-package-handler/:load-path':
-        (let ((body (use-package-process-keywords name rest
-                      (plist-put state :load-path arg))))
-          ...)"
-             ;; This happens at macro expansion time, not when the expanded code is
-             ;; compiled or evaluated.
-             (let ((body (use-package-process-keywords name rest state)))
-               `((imp--timing-macro-helper
-                  '(:use-package ,keyword)
-                  ,@body))))
-
-           ;; this is idempotent
-           (imp--use-package-init))))
-
-  ;; (use-package-handler/:imp 'test-imp-up
-  ;;                           :imp
-  ;;                           t
-  ;;                           '(:ensure (t) :catch t :init ((message "init")) :load (test-imp-up) :config ((message "config")))
-  ;;                           nil)
-  ;; (use-package test-imp-up
-  ;;   :imp
-  ;;   :init
-  ;;   (message "init")
-  ;;   :config
-  ;;   (message "config"))
-
-
-  ;;------------------------------------------------------------------------------
-  ;; Use-Package: (old) use-package + imp timings replacement macro
-  ;;------------------------------------------------------------------------------
-
-  (defmacro imp-use-package (name &rest args)
-    "Wrap `use-package' in imp timing.
-
-NAME and ARGS should be exactly as `use-package' requires.
-
-Does not load `use-package'; call should load it prior to using this."
-    (declare (indent 1))
-    (let ((macro<imp>:feature (list :use-package name)))
-      `(let ((macro<imp>:path ,(imp-path-abbreviate (imp-path-current-file))))
-         (imp-timing
-             (quote ,macro<imp>:feature)
-             macro<imp>:path
-           (use-package ,name
-             ,@args)))))
-  ;; (imp-use-package test-foo)
-  ;; (imp-use-package test-foo
-  ;;   :init
-  ;;   (message "hello %S" macro<imp>:path/file))
-
-  ) ; with-eval-after-load 'use-package
+(with-eval-after-load 'use-package-core
+  (advice-add 'use-package-statistics-gather :after #'imp--use-package-statistics)
+  (advice-add 'display-warning :before #'imp--use-package-warning))
 
 
 ;;------------------------------------------------------------------------------

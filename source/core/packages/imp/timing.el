@@ -60,8 +60,8 @@ feature flag is set."
   '(;; Supplied types:
     :root   ""
     :leaf   "└─"
-    ;; Derived types:
     :branch "├─"
+    ;; Derived type:
     :trunk  "│ ")
   "Strings for creating loading trees like:
 
@@ -418,7 +418,7 @@ does nothing instead."
      ;;------------------------------
      ;; *Messages* buffer: Just use the `message' function.
      ((imp--timing-buffer-messages?)
-      (message string))
+      (message "%s" string))
 
      ;; Some other buffer: Insert at the end.
      ((stringp name)
@@ -462,7 +462,8 @@ does nothing instead."
 (defun imp--timing-message (type formatting &rest args)
   "Prepend indentation and print timing message for FORMATTING string and ARGS.
 
-TYPE should be either `:root' or `:leaf'. Uses TYPE to get the indent string."
+TYPE is `:root' for a load, `:branch' for a child with siblings after it,
+or `:leaf' for the final child."
   (imp--timing-buffer-insert
    (format "%s%s"
            (imp--timing-tree-string type)
@@ -535,40 +536,6 @@ Message depends on `imp--timing-format-optional'."
                            (imp-feature-normalize feature)
                            (file-name-nondirectory path)
                            path))))
-
-
-;; TODO(use-package) delete?
-(defun imp--timing-macro-helper (feature &rest body)
-  "imp timing for use in use-package handler.
-
-TODO better docstr"
-  (let ((feature (imp--feature-normalize-chain feature)))
-    (if (not (and (imp-timing-enabled?)
-                  ;; Don't do (another) timing block/level for a duplicated call.
-                  (not (imp--timing-feature-duplicate? feature))))
-
-        ;; Timing disabled: Return body unharmed.
-        body
-
-      ;; Timings enabled: Run body in between timing start/end messages.
-      `(
-        ;; Update current feature being timed.
-        (setq imp--timing-feature-current feature)
-        ;; Output load message.
-        (imp--timing-start feature
-                           ,(imp-file-current)
-                           ,(imp-path-current-dir))
-        (prog1
-            ;; Increase indent level for body.
-            (let ((imp--timing-indent (1+ imp--timing-indent)))
-              ;; Run the body...
-              ,@body)
-
-          ;; Clear this feature from current.
-          (setq imp--timing-feature-current nil)
-
-          ;; Finish with the timing message.
-          (imp--timing-end ,(current-time)))))))
 
 
 (defmacro imp-timing (feature path &rest body)
@@ -852,6 +819,9 @@ don't signal an error if there is no match for SUBEXP in MATCHER."
     ;;------------------------------
     ;; Words and Things
     ;;------------------------------
+    (push (imp--timing-mode-font-lock-keywords-element-create
+           (rx "FAILED " (* nonl)) 0 ''error t)
+          flk)
     (push (imp--timing-mode-font-lock-keywords-element-create
            rx/status/info
            0 ; Match's Group Number from Match Regex
