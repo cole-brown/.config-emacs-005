@@ -494,48 +494,23 @@ Message depends on `imp--timing-format-time'."
       (setq imp-timing-sum (+ imp-timing-sum elapsed)))))
 
 
-(defun imp-timing-skip-already-provided (feature path)
-  "Print a message about skipping FEATURE & PATH.
-
-Message depends on `imp--timing-format-skip'."
+(defun imp--timing-skip (feature path reason)
+  "Print a skip entry for FEATURE at PATH with REASON as its only child."
   (when (imp-timing-enabled?)
-    ;; Skip message.
-    (imp--timing-message :root
-                         imp--timing-format-skip
-                         (imp-feature-normalize feature)
-                         (file-name-nondirectory path)
-                         path)
-    ;; Increase indent level for reason.
-    (let ((imp--timing-indent (1+ imp--timing-indent)))
-      ;; Skip reason message.
-      (imp--timing-message :leaf
-                           (concat imp--timing-reason
-                                   imp--timing-format-skip-already-provided)
-                           (imp-feature-normalize feature)
-                           (file-name-nondirectory path)
-                           path))))
+    (let ((name (imp-feature-normalize feature))
+          (file (file-name-nondirectory path)))
+      (imp--timing-message :root imp--timing-format-skip name file path)
+      (imp--timing-message :leaf (concat imp--timing-reason reason) name file path))))
+
+
+(defun imp-timing-skip-already-provided (feature path)
+  "Report that FEATURE at PATH was already provided."
+  (imp--timing-skip feature path imp--timing-format-skip-already-provided))
 
 
 (defun imp-timing-skip-optional-dne (feature path)
-  "Print a message about optional FEATURE & PATH that doesn't exist.
-
-Message depends on `imp--timing-format-optional'."
-  (when (imp-timing-enabled?)
-    ;; Skip message.
-    (imp--timing-message :root
-                         imp--timing-format-skip
-                         (imp-feature-normalize feature)
-                         (file-name-nondirectory path)
-                         path)
-    ;; Increase indent level for reason.
-    (let ((imp--timing-indent (1+ imp--timing-indent)))
-      ;; Skip reason message.
-      (imp--timing-message :leaf
-                           (concat imp--timing-reason
-                                   imp--timing-format-skip-optional-dne)
-                           (imp-feature-normalize feature)
-                           (file-name-nondirectory path)
-                           path))))
+  "Report that optional FEATURE was missing at PATH."
+  (imp--timing-skip feature path imp--timing-format-skip-optional-dne))
 
 
 (defmacro imp-timing (feature path &rest body)

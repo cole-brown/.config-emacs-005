@@ -233,6 +233,37 @@
       (imp-path-test--write-file (imp-path root (imp-mux-system) "child.el"))
       (should (eval form t)))))
 
+(ert-deftest imp-path-test:/load/mux-relative-to-calling-file ()
+  (imp-path-test--with-temp-dir root
+    (let* ((default-directory (file-name-as-directory root))
+           (imp-timing-enabled? nil)
+           (imp-roots nil)
+           (features features)
+           (init (imp-path-test--write-file
+                  (imp-path root "config/init.el")
+                  "(imp secret:/mux :mux hash :path (imp-mux-path nil \"init.el\") :optional)")))
+      (imp-path-test--write-file (imp-path root (imp-mux-system) "init.el")
+                                 "(error \"Loaded mux from default-directory\")")
+      (imp-path-test--write-file (imp-path root "config" (imp-mux-system) "init.el")
+                                 "(provide 'imp-test-mux-loaded)")
+      (should (imp secret.d :root :path init))
+      (should (featurep 'imp-test-mux-loaded)))))
+
+(ert-deftest imp-path-test:/load/skip-reason-is-a-direct-child ()
+  (with-temp-buffer
+    (let ((imp-timing-enabled? t)
+          (imp-timing-buffer (buffer-name))
+          (imp-timing-buffer-tail? nil)
+          (imp-timing-buffer-show-auto? nil)
+          (imp--timing-indent 2))
+      (imp-timing-skip-optional-dne 'secret/mux "missing.el")
+      (imp-timing-skip-already-provided 'example "example.el")
+      (should (equal (buffer-string)
+                     "│ ├─skip: secret/mux
+│ │ └─reason: optional file does not exist: missing.el
+│ ├─skip: example
+│ │ └─reason: feature already provided")))))
+
 (ert-deftest imp-path-test:/load/after-preserves-lexical-path ()
   (imp-path-test--with-temp-dir root
     (let ((imp-timing-enabled? nil)
@@ -286,9 +317,9 @@
     (should-error (macroexpand-1 `(imp test :after ,deps)) :type 'imp-error)))
 
 (ert-deftest imp-path-test:/migration/mux-optional-segments ()
-  (should (equal (imp-mux-path nil nil) imp--mux-placeholder))
+  (should (equal (imp-mux-path nil nil) (concat "./" imp--mux-placeholder)))
   (should (equal (imp-mux-path nil "alpha/file.el")
-                 (concat imp--mux-placeholder "/alpha/file.el")))
+                 (concat "./" imp--mux-placeholder "/alpha/file.el")))
   (should (equal (imp-mux-path "/tmp/root" nil)
                  (concat "/tmp/root/" imp--mux-placeholder)))
   (should (equal (imp-mux-path "relative" "alpha/file.el")

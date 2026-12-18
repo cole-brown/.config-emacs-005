@@ -200,10 +200,9 @@ Return result from regex match: nil or integer (start of match in string)"
 (defun imp-mux-path (root &optional rest)
   "Return a path with an imp-mux placeholder between ROOT and REST.
 
-ROOT and REST may be nil, omitting the corresponding prefix or suffix."
-  (if root
-      (imp-path-join root imp--mux-placeholder (or rest ""))
-    (imp-path-join imp--mux-placeholder (or rest ""))))
+With nil ROOT, use `./' so `imp' resolves the path relative to the file
+making the declaration.  With nil REST, return the directory path."
+  (imp-path-join (or root ".") imp--mux-placeholder (or rest "")))
 ;; (imp-mux-path "/path/to/mux" "and/then/init.el")
 ;; (imp-mux-path nil "and/then/init.el")
 ;; (imp-mux-path nil "init.el")
