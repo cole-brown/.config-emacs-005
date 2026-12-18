@@ -31,17 +31,13 @@
 ;; generate code. It must not evaluate argument forms, invoke file-name
 ;; handlers, or access the filesystem. Invalid syntax may signal an error.
 ;;
-;; At runtime, path construction may evaluate arguments and use standard
-;; filename operations, including file-name handlers. It must not explicitly
-;; check existence, inspect file attributes, or resolve symlinks.
-;;
-;; Filesystem access belongs to explicit runtime operations: validating
-;; directories, resolving symlinks, and locating files to load. Their
-;; documentation must describe that access.
+;; At runtime, `imp-path' resolves symlinks and abbreviates the result.
+;; Use `imp-path-join' to join segments without resolving them.
 ;;
 ;;; Code:
 
 (require 'seq)
+(require 'subr-x)
 
 
 ;;------------------------------------------------------------------------------
@@ -233,9 +229,9 @@ Bare variables and forms are evaluated once, from left to right, and must
 return strings.  Relative paths use `default-directory' at execution time.
 Nested segment lists are not supported; pass each segment separately.
 
-The expansion uses only standard Elisp calls.  It does not follow symlinks
-or abbreviate the resulting path. See `imp-path-join' to keep relative paths
-relative instead of calling `expand-file-name'."
+The expansion uses only standard Elisp calls.  At runtime, `file-truename'
+consults the filesystem to resolve symlinks, then `abbreviate-file-name'
+shortens the result.  See `imp-path-join' to keep relative paths relative."
   (declare (debug (&rest form)))
   ;; Convert "/home/USER/" to "~/".
   `(abbreviate-file-name
@@ -244,7 +240,7 @@ relative instead of calling `expand-file-name'."
      ;; Remove trailing slash.
      (directory-file-name
       ;; Get absolute path. Use `default-directory' to root relative paths.
-      (expand-file-name ,(imp--path-expand segments))))
+      (expand-file-name ,(imp--path-expand segments))))))
 ;; (macroexpand-1 '(imp-path user-emacs-directory 'source :user))
 ;; (macroexpand-1 '(imp-path (locate-user-emacs-file "init.el")))
 
@@ -270,52 +266,10 @@ relative instead of calling `expand-file-name'."
          (t
           path)))
 
-(defun imp--path-validate-root (path)
-  "Check that PATH is a vaild root path."
-  ;; Is it a valid path?
-  (when (imp--path-validate path)
-    ;; Is it a valid /root/ path?
-    (unless (file-directory-p path)
-      (imp--path-error 'imp--path-validate-root
-                       "Path does not exist or is not a directory: %s"
-                       path))
-    path))
-
 
 ;;------------------------------------------------------------------------------
 ;; Path Normalization
 ;;------------------------------------------------------------------------------
-
-;; TODO: Delete, use `imp-path' instead.
-(defun imp-path-normalize (path)
-  "Normalize PATH string.
-
-1. Fully expand path.
-2. Follow symlinks.
-3. Abbreviate path.
-
-Return nil when PATH is not absoulte path string."
-  (declare (side-effect-free t))
-  (if (and (stringp path)
-           (file-name-absolute-p path))
-      ;; Convert "/home/USER/" to "~/".
-      (abbreviate-file-name
-       ;; Follow symlinks, remove ".."
-       (file-truename
-        ;; Remove trailing slash.
-        (directory-file-name
-         ;; Get absolute path.
-         ;; Ignore default-directory for `expand-file-name'.
-         (expand-file-name path nil))))
-
-    (imp--path-error 'imp-path-normalize
-                     "PATH must be absoulte path string. Got %S: %S"
-                     (type-of path)
-                     path)))
-;; (imp-path-normalize "/foo/bar/baz")
-;; (imp-path-normalize "bar/baz")
-;; (imp-path-normalize nil)
-
 
 (defun imp-path-of-feature (feature)
   "Convert FEATURE into a path string.
@@ -361,13 +315,12 @@ ROOT should be:
 PATH should be an absolute path string."
   (declare (side-effect-free t))
   ;; Both ROOT and PATH must be valid (absolute) paths.
-  (when-let* ((root (file-name-as-directory ; add trailing slash so regex replace is cleaner
-                     (imp-path-normalize
-                      (imp--path-validate (if (and (not (null root))
-                                                   (symbolp root))
-                                              (imp-path-of-feature root)
-                                            root)))))
-              (path (imp-path-normalize (imp--path-validate path)))
+  (when-let* ((root (imp--path-validate (if (and root (symbolp root))
+                                            (imp-path-of-feature root)
+                                          root)))
+              (path (imp--path-validate path))
+              (root (file-name-as-directory (imp-path root)))
+              (path (imp-path path))
               ;; Don't like `file-relative-name' as it can return weird things
               ;; when it goes off looking for actual directories and files...
               ;; This path library is for theoretical paths.
@@ -399,21 +352,10 @@ PATH should be an absolute path string."
 ;; File Helpers
 ;;------------------------------------------------------------------------------
 
-(defun imp-file-name (path &optional no-ext)
-  "Return the filename component of PATH.
-
-If NO-EXT is non-nil, remove one file extenstion."
-  (declare (pure t) (side-effect-free t))
-  (funcall (if no-ext #'imp-path-sans-extension #'identity)
-           (file-name-nondirectory path)))
-;; (imp-file-name "/foo/bar/")
-;; (imp-file-name "/foo/bar.el")
-;; (imp-file-name "/foo/bar.el" t)
-
-
 (defun imp-file-current (&optional no-ext)
-  "Return the filename (no path, just filename) that this is called from."
-  (imp-file-name (imp-path-current-file) no-ext))
+  "Return the current filename, omitting its last extension if NO-EXT is non-nil."
+  (when-let* ((path (imp-path-current-file)))
+    (if no-ext (file-name-base path) (file-name-nondirectory path))))
 ;; (imp-file-current)
 ;; (imp-file-current t)
 
@@ -533,27 +475,14 @@ If EXT is a valid symbol, remove whatever extension that PATH has.
 ;; `load' Paths
 ;;------------------------------------------------------------------------------
 
-(defun imp-path-has-load-extension (path)
-  "Return non-nil if PATH ends with a known load extension.
-
-See func `get-load-suffixes' for known load extenstions."
-  (seq-reduce (lambda (result ext)
-                (or result
-                    (string-suffix-p ext path)))
-              (get-load-suffixes)
-              nil))
-
-
 (defun imp-path-load-file (path-absolute)
-  "Return string path to existing file or nil."
-  ;; return nil if not a string.
-  (when (and path-absolute
-             (stringp path-absolute))
-    ;; Use the same function `load' uses to find its files: `locate-file'
-    (locate-file path-absolute
-                 '("/") ; Don't use `load-paths'; we have an absolute path.
-                 (unless (imp-path-has-load-extension path-absolute)
-                   (get-load-suffixes)))))
+  "Locate PATH-ABSOLUTE on disk, trying load suffixes only if needed."
+  (when (stringp path-absolute)
+    (let ((suffixes (get-load-suffixes)))
+      (locate-file path-absolute '("/")
+                   (unless (seq-some (lambda (ext) (string-suffix-p ext path-absolute))
+                                     suffixes)
+                     suffixes)))))
 
 
 ;;------------------------------------------------------------------------------
@@ -561,61 +490,33 @@ See func `get-load-suffixes' for known load extenstions."
 ;;------------------------------------------------------------------------------
 
 (defun imp-path-root-set (feature dirpath)
-  "Set the root path(s) of FEATURE for future `imp-require' calls.
+  "Register DIRPATH as the root of FEATURE for future `imp-require' calls.
 
-DIRPATH is the directory under which all of FEATURE exist."
-  (let ((funcname 'imp-path-root-set)
-        ;; normalize inputs
-        (feature-base (imp-feature-first feature))
-        (path-root (imp-path dirpath)))
-
-    (imp--error-if (not feature-base)
-                   funcname
-                   "Could not normalize FEATURE. %S -> %S"
-                   feature
-                   feature-base)
-
-    (cond ((imp-path-root-get feature-base :no-error)
-           ;; ignore exact duplicates.
-           (unless (string= (imp-path-root-get feature-base :no-error)
-                            path-root)
-             (imp--path-error funcname
-                              '("Feature is already an imp root. "
-                                "FEATURE: %S "
-                                "feature base: %S "
-                                "existing path: %s "
-                                "requested path: %s")
-                              feature
-                              feature-base
-                              (imp-path-root-get feature-base :no-error)
-                              path-root)))
-
-          ;; `imp--path-validate-root' will error with better reason, so the
-          ;; error here isn't actually triggered... I think?
-          ((not (imp--path-validate-root path-root))
-           (imp--path-error funcname
-                            "Path must be a valid directory: %s" path-root))
-
-          ;; Ok; set the feature's root to the path.
+Check that a new root names an existing directory.  Repeating the same
+registration is harmless."
+  (let* ((base (imp-feature-first feature))
+         (root (imp-path dirpath))
+         (existing (imp-path-root-get base :no-error)))
+    (cond (existing
+           (unless (string= existing root)
+             (imp--path-error 'imp-path-root-set
+                              "Feature %S already has root %S, cannot set it to %S"
+                              base existing root)))
+          ((not (file-directory-p root))
+           (imp--path-error 'imp-path-root-set
+                            "Path does not exist or is not a directory: %s" root))
           (t
-           (push (list feature-base path-root) imp-roots)))))
+           (push (list base root) imp-roots)))))
 ;; (imp-path-root-set 'imp (imp-path-current-dir))
 
 
-(defun imp-path-root-get (feature)
-  "Get the root directory from `imp-roots' for FEATURE.
-
-Return path string from `imp-roots' or nil."
-  ;; TODO(path): need to be able to tell `imp-feature-normalize' to error or not
-  (if-let* ((feature-norm (imp-feature-normalize feature))
-            (dir (nth 0 (imp--alist-get-value feature
-                                              imp-roots))))
+(defun imp-path-root-get (feature &optional no-error?)
+  "Return the registered root directory for FEATURE.
+If NO-ERROR? is non-nil, return nil for an unknown root."
+  (if-let* ((dir (car (imp--alist-get-value (imp-feature-first feature) imp-roots))))
       (imp-path dir)
-    ;; this returns nil if we're not erroring.
-    (imp--path-error 'imp-path-root-get
-                     "FEATURE is unknown: %S -> %S"
-                     feature
-                     feature-norm)))
+    (unless no-error?
+      (imp--path-error 'imp-path-root-get "Feature has no root: %S" feature))))
 ;; (imp-path-root-get 'imp)
 ;; (imp-path-root-get 'imp 'no-error)
 ;; (imp-path-root-get 'dne)
@@ -635,10 +536,8 @@ Return path string from `imp-roots' or nil."
 ;; Set `imp' root idempotently.
 ;;   - Might as well automatically fill ourself in.
 ;;     - dogfood, etc.
-(let ((imp-path-error? nil))
-  (unless (imp-path-root-get 'imp)
-    (imp-path-root-set 'imp
-                       (imp-path-current-dir))))
+(unless (imp-path-root-get 'imp :no-error)
+  (imp-path-root-set 'imp (imp-path-current-dir)))
 
 
 ;;------------------------------------------------------------------------------

@@ -30,8 +30,7 @@
 (imp-path-test--load "debug")
 (imp-path-test--load "list")
 (imp-path-test--load "feature")
-;; Seed the root to skip registration while loading this exploratory library.
-(let ((imp-roots (list (list 'imp imp-path-test--imp-dir))))
+(let (imp-roots)
   (imp-path-test--load "path"))
 
 (defmacro imp-path-test--with-temp-dir (dir &rest body)
@@ -60,13 +59,17 @@
 ;; TESTS
 ;;------------------------------------------------------------------------------
 
+(defun imp-path-test--expansion (joined)
+  "Return the expected runtime normalization of JOINED."
+  `(abbreviate-file-name
+    (file-truename (directory-file-name (expand-file-name ,joined)))))
+
 (ert-deftest imp-path-test:/macro/standard-expansion ()
   (should
    (equal (macroexpand-1 '(imp-path user-emacs-directory 'source :user))
-          '(directory-file-name
-            (expand-file-name
-             (concat (file-name-as-directory user-emacs-directory)
-                     "source/user"))))))
+          (imp-path-test--expansion
+           '(concat (file-name-as-directory user-emacs-directory)
+                    "source/user")))))
 
 (ert-deftest imp-path-test:/macro/runtime-variables-and-forms ()
   (let ((root "/tmp/imp-path-macro/")
@@ -83,12 +86,11 @@
                             (error "File-name handler invoked during expansion: %S"
                                    operation))))))
     (should (equal (macroexpand-1 '(imp-path "/mock:root" "child"))
-                   '(directory-file-name (expand-file-name "/mock:root/child"))))
+                   (imp-path-test--expansion "/mock:root/child")))
     (should (equal (macroexpand-1 '(imp-path root "/mock:directory" "child"))
-                   '(directory-file-name
-                     (expand-file-name
-                      (concat (file-name-as-directory root)
-                              "/mock:directory/child")))))))
+                   (imp-path-test--expansion
+                    '(concat (file-name-as-directory root)
+                             "/mock:directory/child"))))))
 
 (ert-deftest imp-path-test:/macro/literal-folding-preserves-separators ()
   (dolist (case '((("" "child") "./child")
@@ -99,10 +101,10 @@
                   (("/tmp" "") "/tmp/")
                   (("alpha" "" "child") "alpha/./child")))
     (should (equal (macroexpand-1 (cons 'imp-path (car case)))
-                   `(directory-file-name (expand-file-name ,(cadr case))))))
+                   (imp-path-test--expansion (cadr case)))))
   (let ((system-type 'windows-nt))
     (should (equal (macroexpand-1 '(imp-path "C:\\root\\" "child"))
-                   '(directory-file-name (expand-file-name "C:/root/child"))))))
+                   (imp-path-test--expansion "C:/root/child")))))
 
 (ert-deftest imp-path-test:/macro/evaluates-once-in-order ()
   (let (calls)
@@ -207,7 +209,9 @@
                         ("")))
       (let ((joined (eval (cons 'imp-path-join segments)))
             (absolute (eval (cons 'imp-path segments))))
-        (should (equal absolute (directory-file-name (expand-file-name joined))))))))
+        (should (equal absolute
+                       (abbreviate-file-name
+                        (file-truename (directory-file-name (expand-file-name joined))))))))))
 
 (ert-deftest imp-path-test:/split/simple-cases ()
   (should (equal (imp-path-split "/path/to/some/where.txt")
@@ -221,65 +225,60 @@
   (should (eq (let (imp-path-error?) (imp-path-split :foo))
               nil)))
 
-;; todo here
+(ert-deftest imp-path-test:/macro/abbreviates-relative-paths-from-home ()
+  (let ((default-directory (expand-file-name "~/")))
+    (should (equal (imp-path "alpha" "beta.el")
+                   (abbreviate-file-name (file-truename "~/alpha/beta.el"))))))
 
+(ert-deftest imp-path-test:/macro/resolves-dotdot-and-trailing-slash ()
+  (let ((default-directory "/tmp/alpha/beta/"))
+    (should (equal (imp-path "../gamma/") "/tmp/alpha/gamma"))))
 
-(ert-deftest imp-path-test-normalizes-relative-paths-from-current-dir ()
-  (imp-path-test--with-temp-dir root
-    (let ((expected (expand-file-name "alpha/beta.el" root)))
-      (imp-path-test--with-current-dir root
-        (should (equal (imp-path "alpha" "beta.el") expected)))
-      (should (equal (imp-path-abbreviate expected)
-                     (abbreviate-file-name expected))))))
-
-(ert-deftest imp-path-test-canonical-resolves-dotdot-and-trailing-slash ()
-  (should (equal (imp-path-canonical "../gamma/" "/tmp/alpha/beta/")
-                 "/tmp/alpha/gamma")))
-
-(ert-deftest imp-path-test-relative-uses-string-root-feature-root-and-user-emacs-directory ()
+(ert-deftest imp-path-test:/relative/string-and-feature-roots ()
   (imp-path-test--with-temp-dir root
     (let* ((project (expand-file-name "project" root))
            (child (expand-file-name "nested/file.el" project))
            (outside (expand-file-name "outside/file.el" root))
-           (user-emacs-directory project)
            (imp-roots (list (list 'project-root project))))
-      (imp-path-test--with-current-dir project
-        (should (equal (imp--path-relative project child) "nested/file.el"))
-        (should (equal (imp--path-relative 'project-root child) "nested/file.el"))
-        (should (equal (imp--path-relative nil child) "nested/file.el"))
-        (should (equal (imp--path-relative project outside) outside))
-        (should-error (imp--path-relative project outside :error))))))
+      (should (equal (imp-path-relative project child) "nested/file.el"))
+      (should (equal (imp-path-relative 'project-root child) "nested/file.el"))
+      (should-error (imp-path-relative project outside)))))
 
-(ert-deftest imp-path-test-relative-rejects-invalid-root-and-path-when-errors-enabled ()
-  (should-error (imp--path-relative "relative/root" "/tmp/example.el" :error))
-  (should-error (imp--path-relative nil :not-a-string :error)))
+(ert-deftest imp-path-test:/relative/validates-before-expanding ()
+  (should-error (imp-path-relative "relative/root" "/tmp/example.el"))
+  (should-error (imp-path-relative "/tmp" "example.el"))
+  (should-error (imp-path-relative "/tmp" :not-a-string))
+  (let (imp-path-error?)
+    (should-not (imp-path-relative "relative/root" "/tmp/example.el"))
+    (should-not (imp-path-relative "/tmp" "example.el"))))
 
-(ert-deftest imp-path-test-relative-joins-and-canonicalizes-before-comparing ()
+(ert-deftest imp-path-test:/relative/normalizes-both-paths ()
   (imp-path-test--with-temp-dir root
-    (let ((project (expand-file-name "project" root)))
-      (let ((default-directory (file-name-as-directory project)))
-        (imp-path-test--with-current-dir project
-          (should (equal (imp-path-relative project "module" ".." "module" "file.el")
-                         "module/file.el")))))))
+    (let ((link (expand-file-name "link" root))
+          (project (expand-file-name "project" root)))
+      (make-directory project)
+      (make-symbolic-link project link)
+      (should (equal (imp-path-relative link (concat project "/old/../module/"))
+                     "module"))
+      (should (equal (imp-path-relative project (concat link "/file.el"))
+                     "file.el")))))
 
-(ert-deftest imp-path-test-root-valid-checks-existence-and-directory-shape ()
+;; todo here
+
+(ert-deftest imp-path-test-root-rejects-files-and-missing-directories ()
   (imp-path-test--with-temp-dir root
-    (let ((dir (expand-file-name "dir" root))
-          (file (expand-file-name "dir/file.el" root))
+    (let ((imp-roots nil)
+          (file (imp-path-test--write-file (expand-file-name "file.el" root)))
           (missing (expand-file-name "missing" root)))
-      (make-directory dir)
-      (imp-path-test--write-file file ";; test\n")
-      (should (imp--path-root-valid? "test" dir))
-      (should (imp--path-root-valid? "test" file :dir nil))
-      (should (imp--path-root-valid? "test" missing :exists nil :dir nil))
-      (should-error (imp--path-root-valid? "test" missing))
-      (should-error (imp--path-root-valid? "test" file)))))
+      (dolist (path (list file missing))
+        (should-error (imp-path-root-set 'test path))
+        (let (imp-path-error?)
+          (should-not (imp-path-root-set 'test path)))
+        (should-not imp-roots)))))
 
-(ert-deftest imp-path-test-parent-and-filename-handle-files-and-directories ()
+(ert-deftest imp-path-test-parent-handles-files-and-directories ()
   (should (equal (imp-path-parent "/tmp/alpha/beta.el") "/tmp/alpha"))
-  (should (equal (imp-path-parent "/tmp/alpha/beta/") "/tmp/alpha"))
-  (should (equal (imp--path-filename "/tmp/alpha/beta.el") "beta.el"))
-  (should (equal (imp--path-filename "/tmp/alpha/beta/") "")))
+  (should (equal (imp-path-parent "/tmp/alpha/beta/") "/tmp/alpha")))
 
 (ert-deftest imp-path-test-current-file-prefers-byte-compile-load-and-current-load-list ()
   (let ((byte-compile-current-file "/tmp/byte-compile.el")
@@ -348,10 +347,12 @@
     (let* ((file (imp-path-test--write-file (expand-file-name "feature.el" root)
                                             "(provide 'feature)\n"))
            (base (file-name-sans-extension file)))
-      (should (imp-path-has-load-extension file))
       (should (equal (imp-path-load-file file) file))
       (should (equal (imp-path-load-file base) file))
-      (should-not (imp-path-load-file (expand-file-name "missing" root))))))
+      (imp-path-test--write-file (expand-file-name "missing.el.el" root))
+      (should-not (imp-path-load-file (expand-file-name "missing.el" root)))
+      (should-not (imp-path-load-file (expand-file-name "missing" root)))
+      (should-not (imp-path-load-file nil)))))
 
 (ert-deftest imp-path-test-root-set-get-and-delete-manage-imp-roots ()
   (imp-path-test--with-temp-dir root
