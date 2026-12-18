@@ -51,18 +51,17 @@
   ;;---
   (cond ((not (featurep 'secret.d))
          (error "%S: Secrets are not loaded. Feature `%S' is required."
-                ;; TODO(imp): make this a func. `imp-feature-current-file'?
-                (imp-feature-normalize 'user (imp-path-relative 'user (imp-path-sans-extension (imp-path-current-file))))
+                'user:/config/taskspace
                 'secret.d))
 
         ((not (fboundp #'/secret/get))
          (error "%S: Required function `%S' does not exist."
-                (imp-feature-normalize 'user (imp-path-relative 'user (imp-path-sans-extension (imp-path-current-file))))
+                'user:/config/taskspace
                 #'/secret/get))
 
         ((not (bound-and-true-p --/secret/taskspace))
          (error "%S: Required settings plist `%S' does not exist."
-                (imp-feature-normalize 'user (imp-path-relative 'user (imp-path-sans-extension (imp-path-current-file))))
+                'user:/config/taskspace
                 '--/secret/taskspace)))
 
   ;;---
@@ -165,12 +164,11 @@
          (type-notes :noteless))
     (unless path-tasks
       (error "%S: group:`%S': Required task path setting does not exist."
-             group
-             (imp-feature-normalize 'user (imp-path-relative 'user (imp-path-sans-extension (imp-path-current-file))))))
+             'user:/config/taskspace group))
     (when (eq type-notes :noteless)
       (unless path-notes
         (error "%S: group:`%S': Required notes path setting does not exist."
-               (imp-feature-normalize 'user (imp-path-relative 'user (imp-path-sans-extension (imp-path-current-file)))))))
+               'user:/config/taskspace group)))
 
     ;; And create our group custom settings.
     (add-to-list 'taskspace-groups
@@ -203,12 +201,11 @@
          (type-notes :noteless))
     (unless path-tasks
       (error "%S: group:`%S': Required task path setting does not exist."
-             group
-             (imp-feature-normalize 'user (imp-path-relative 'user (imp-path-sans-extension (imp-path-current-file))))))
+             'user:/config/taskspace group))
     (when (eq type-notes :noteless)
       (unless path-notes
         (error "%S: group:`%S': Required notes path setting does not exist."
-               (imp-feature-normalize 'user (imp-path-relative 'user (imp-path-sans-extension (imp-path-current-file)))))))
+               'user:/config/taskspace group)))
 
     ;; And create our group custom settings.
     (add-to-list 'taskspace-groups
@@ -232,4 +229,4 @@
 ;;------------------------------------------------------------------------------
 ;; The End.
 ;;------------------------------------------------------------------------------
-(imp-provide user (imp-path-relative 'user (imp-path-sans-extension (imp-path-current-file))))
+(imp-provide-from-root user)

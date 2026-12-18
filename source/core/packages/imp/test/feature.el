@@ -8,6 +8,18 @@
 (load (expand-file-name "../init.el" (file-name-directory (or load-file-name buffer-file-name)))
       nil 'nomessage)
 
+(defvar features)
+
+(ert-deftest imp-feature-test:/provide/from-root ()
+  (let ((imp-roots '((example "/tmp/example")))
+        (imp-features nil)
+        (features features)
+        (load-file-name "/tmp/example/config/tools.el"))
+    (should (eq (imp-provide-from-root example) 'example:/config/tools))
+    (should (imp-feature-exists? 'example:/config/tools))
+    (should (featurep 'example:/config/tools))
+    (should-error (imp-provide-from-root unknown) :type 'imp-error)))
+
 (ert-deftest imp-feature-test:/assert/provided-by-imp-or-emacs ()
   (let ((imp-roots '((example "/tmp/example")))
         (imp-features nil)

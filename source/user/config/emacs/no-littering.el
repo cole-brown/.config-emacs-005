@@ -79,4 +79,4 @@
 ;;------------------------------------------------------------------------------
 ;; The End.
 ;;------------------------------------------------------------------------------
-(imp-provide user (imp-path-relative 'user (imp-path-sans-extension (imp-path-current-file))))
+(imp-provide-from-root user)

@@ -71,33 +71,16 @@
 ;; (imp-provide foo bar (imp-file-current :no-ext))
 
 
-;; TODO: use this instead of  (imp-provide user (imp-path-relative 'user (imp-path-sans-extension (imp-path-current-file))))
-;; TODO: Deadgrep for `imp-path-relative`.
 (defmacro imp-provide-from-root (root)
-  `(let ((funcname 'imp-provide)
-          (feature-root (imp-feature-root ',root)))
+  "Provide the current file as a feature relative to the registered ROOT."
+  `(let ((feature-root (imp-feature-root ',root)))
      (unless feature-root
-       (imp--error 'imp-provide-from-root
-                   '("ROOT is not a feature root; "
-                     "cannot determine feature name to provide."
-                     "ROOT: %S, feature-root: %S")
-                   ,root
-                   feature-root))
-       ;; Figure out feature symbol from relative path.
-     (let ((feature (imp-feature-normalize
-                     feature-root
-                     (imp-path-split
-                      (imp-path-relative
-                       feature-root
-                       (imp-path-sans-extension (imp-path-current-file) :any))))))
-
-     ;; Provide to `imp-features' tree.
-     (imp--feature-add feature)
-
-     ;; Provide to Emacs `features' list.
-     (provide feature)
-
-     feature)))
+       (imp--error 'imp-provide-from-root "Unregistered feature root: %S" ',root))
+     (let* ((file (imp-path-sans-extension (imp-path-current-file) :any))
+            (relative (imp-path-relative feature-root file))
+            (feature (imp-feature-normalize feature-root (imp-path-split relative))))
+       (imp--feature-add feature)
+       (provide feature))))
 ;; (imp-provide-from-root imp)
 ;; (imp-provide-from-root 'imp)
 

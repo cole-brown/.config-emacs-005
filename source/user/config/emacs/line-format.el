@@ -199,4 +199,4 @@ file '/usr/share/emacs/30.2/lisp/vc/vc-git.el.gz'"
 ;;------------------------------------------------------------------------------
 ;; The End.
 ;;------------------------------------------------------------------------------
-(imp-provide user (imp-path-relative 'user (imp-path-sans-extension (imp-path-current-file))))
+(imp-provide-from-root user)
