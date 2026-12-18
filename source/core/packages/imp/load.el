@@ -122,76 +122,14 @@ Convert:
       result)))
 
 (defun imp-parser-normalize-keywords (feature args)
-  (let* ((feature-symbol (if (stringp feature) (intern feature) feature))
-         (feature-string (symbol-name feature-symbol)))
-
-    ;;------------------------------
-    ;; Input Prep & Validation
-    ;;------------------------------
-
-    ;; The function `elisp--local-variables' inserts this unbound variable into
-    ;; macro forms to determine the locally bound variables for
-    ;; `elisp-completion-at-point'. It ends up throwing a lot of errors since it
-    ;; can occupy the position of a keyword (or look like a second argument to a
-    ;; keyword that takes one). Deleting it when it's at the top level should be
-    ;; harmless since there should be no locally bound variables to discover
-    ;; here anyway.
-    (setq args (delq 'elisp--witness--lisp args))
-
-    ;; Reduce the set of keywords down to its most fundamental expression.
-    (setq args (imp-parser-unalias-keywords feature-symbol args))
-
-    ;;------------------------------
-    ;; Per-Keyword Normalization
-    ;;------------------------------
-
-    ;; Reject duplicate paths before evaluating either argument.
-    (when (> (cl-count :path args) 1)
-      (imp--error 'imp-parser-normalize-keywords
-                  "%S accepts only one :path" feature))
-
-    ;; Normalize keyword values, coalescing multiple occurrences.
-    (setq args (imp-parser-normalize-plist feature-symbol args nil
-                                           #'imp-parser-merge-keys))
-
-    ;;------------------------------
-    ;; Clean & Tidy
-    ;;------------------------------
-    ;; defaults, restrictions/exclusive keywords, implicit keywords...
-
-    ;; Add default values for keywords not specified, when applicable.
-    (cl-dolist (spec imp-parser-defaults)
-      (when (let ((func (nth 2 spec)))
-              (if (and func (functionp func))
-                  (funcall func feature args)
-                (eval func)))
-        (setq args (imp-parser-plist-maybe-put
-                    args (nth 0 spec)
-                    (let ((func (nth 1 spec)))
-                      (if (and func (functionp func))
-                          (funcall func feature args)
-                        (eval func)))))))
-
-    ;; TODO: Add validation (eg keyword conflict resolution) here.
-    ;;
-    ;; example:
-    ;; ;; The :load keyword overrides :no-require
-    ;; (when (and (plist-member args :load)
-    ;;            (plist-member args :no-require))
-    ;;   (setq args (imp-parser-plist-delete args :no-require)))
-
-    ;; TODO: Add implicit keywords here?
-    ;;
-    ;; example:
-    ;; ;; If at this point no :load, :defer or :no-require has been seen, then
-    ;; ;; :load the package itself.
-    ;; (when (and (not (plist-member args :load))
-    ;;            (not (plist-member args :defer))
-    ;;            (not (plist-member args :no-require)))
-    ;;   (setq args (append args `(:load (,feature)))))
-
-    ;; Sort the list of keywords based on the order of `imp-parser-keywords'.
-    (imp-parser-sort-keywords args)))
+  "Normalize and order the supplied keywords for FEATURE without evaluating them."
+  ;; Ignore the placeholder inserted by `elisp--local-variables' for completion.
+  (setq args (imp-parser-unalias-keywords feature (delq 'elisp--witness--lisp args)))
+  (when (> (cl-count :path args) 1)
+    (imp--error 'imp-parser-normalize-keywords
+                "%S accepts only one :path" feature))
+  (imp-parser-sort-keywords
+   (imp-parser-normalize-plist feature args nil #'imp-parser-merge-keys)))
 
 (defun imp-parser-process-keywords (feature plist &optional state)
   "Process the next keyword in the free-form property list PLIST.
@@ -261,8 +199,10 @@ was found, before evaluating that file.  ERROR controls missing-file errors."
                  ,@(when (plist-member state :path) `(:path ,(plist-get state :path)))
                  ,@(when root `(:root ',root))
                  ,@(when mux `(:multiplex ',mux))
-                 :optional ,(plist-get state :optional)
-                 :error ,(plist-get state :error)))))
+                 ,@(when (plist-member state :optional)
+                     `(:optional ,(plist-get state :optional)))
+                 ,@(when (plist-member state :error)
+                     `(:error ,(plist-get state :error)))))))
 
 
 ;;------------------------------------------------------------------------------

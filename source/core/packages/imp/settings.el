@@ -88,40 +88,6 @@ then the expanded macros do their job silently."
                  (const :tag "Debug" debug))
   :group 'imp)
 
-(defcustom imp-parser-defaults
-  '(;; (KEYWORD DEFAULT-VALUE USAGE-PREDICATE)
-    ;; TODO(stats): uncomment
-    ;; (:stats t t)
-    (:error    t   t)
-    (:optional nil t))
-  "Default values for specified `imp' keywords.
-Each entry in the alist is a list of three elements:
-The first element is the `imp' keyword.
-
-The second is a form that can be evaluated to get the default
-value.  It can also be a function that will receive the FEATURE from
-the `imp' declaration and the keyword plist given to
-`imp', in normalized form.  The value it returns should
-also be in normalized form (which is sometimes *not* what one
-would normally write in a `imp' declaration, so use
-caution).
-
-The third element is a form that can be evaluated to determine
-whether or not to assign a default value; if it evaluates to nil,
-then the default value is not assigned even if the keyword is not
-present in the `imp' form.  This third element may also be
-a function, in which case it receives the FEATURE from `imp' (as
-a symbol) and a list of keywords (in normalized form).  It should
-return nil or non-nil depending on whether defaulting should be
-attempted."
-  :type `(repeat
-          (list (choice :tag "Keyword"
-                        ,@(mapcar #'(lambda (k) (list 'const k))
-                                  imp-parser-keywords))
-                (choice :tag "Default value" sexp function)
-                (choice :tag "Enable if non-nil" sexp function)))
-  :group 'imp)
-
 (defcustom imp-parser-merge-key-alist
   '((:if    . (lambda (new old) `(and ,new ,old)))
     (:after . (lambda (new old) `(:all ,new ,old))))

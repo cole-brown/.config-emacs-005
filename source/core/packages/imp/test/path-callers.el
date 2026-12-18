@@ -115,6 +115,13 @@
                   (:path (error "evaluated") :optional :path "two")))
     (should-error (macroexpand-1 `(imp test:/child ,@args)) :type 'imp-error)))
 
+(ert-deftest imp-path-test:/load/defaults-belong-to-runtime ()
+  (should (equal (macroexpand-1 '(imp test)) '(imp--load 'test)))
+  (should (equal (macroexpand-1 '(imp test :error nil))
+                 '(imp--load 'test :error nil)))
+  (should (equal (macroexpand-1 '(imp test :optional (error "too early")))
+                 '(imp--load 'test :optional (error "too early")))))
+
 (ert-deftest imp-path-test:/load/debug-expands-once ()
   (let* ((form (list 'imp 'test:/child :when 'enabled :path 'pwd))
          (original (copy-tree form))
