@@ -60,24 +60,26 @@
     (should-error (imp-parser-normalize-path-string 'unknown :path ":/alpha")
                   :type 'imp-error)))
 
-(ert-deftest imp-path-test:/migration/parser-appends-feature-segments ()
+(ert-deftest imp-path-test:/load/inferred-path ()
   (let ((imp-roots '((test "/tmp/imp-path-root/"))))
-    (cl-letf (((symbol-function 'message) #'ignore))
-      ;; An explicit base uses strings; a feature root supplies symbols.
-      (should (equal (imp-parser-normalize-path-feature 'alpha/beta :path
-                                                      "/tmp/imp-path-base/")
-                     "/tmp/imp-path-base/alpha/beta"))
-      (should (equal (imp-parser-normalize-path-feature 'test:/alpha/beta :path nil)
-                     "/tmp/imp-path-root/alpha/beta"))
-      ;; A bare root supplies an empty suffix.
-      (should (equal (imp-parser-normalize-path-feature 'test: :path nil)
-                     "/tmp/imp-path-root")))))
+    (should (equal (imp-path-for-load 'test:/alpha/beta)
+                   "/tmp/imp-path-root/alpha/beta"))
+    (should (equal (imp-path-for-load 'test:) "/tmp/imp-path-root"))
+    (imp-path-test--with-current-dir "/tmp/imp-path-source/"
+      (should (equal (imp-path-for-load './alpha/beta)
+                     "/tmp/imp-path-source/alpha/beta")))
+    (should-error (imp-path-for-load 'alpha/beta) :type 'imp-path-error)))
 
-(ert-deftest imp-path-test:/migration/parser-preserves-loadable-file ()
+(ert-deftest imp-path-test:/load/explicit-file-or-directory ()
   (imp-path-test--with-temp-dir root
-    (let ((file (imp-path-test--write-file (expand-file-name "existing.el" root))))
-      (should (equal (imp-parser-normalize-path-feature 'alpha/beta :path file)
-                     file)))))
+    (let* ((file (imp-path-test--write-file (expand-file-name "existing.el" root)))
+           (base (file-name-sans-extension file))
+           (missing (expand-file-name "missing.el" root)))
+      (should (equal (imp-path-for-load 'alpha/beta file) file))
+      (should (equal (imp-path-for-load 'alpha/beta base) base))
+      (should (equal (imp-path-for-load 'alpha/beta missing) missing))
+      (should (equal (imp-path-for-load 'alpha/beta root)
+                     (imp-path root "alpha/beta"))))))
 
 (ert-deftest imp-path-test:/migration/mux-optional-segments ()
   (should (equal (imp-mux-path nil nil) imp--mux-placeholder))

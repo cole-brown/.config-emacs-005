@@ -455,6 +455,26 @@ produce relative paths."
 ;; (imp-path-of-feature 'foo/bar)
 
 
+(defun imp-path-for-load (feature &optional path)
+  "Return an absolute path for loading FEATURE.
+
+Without PATH, infer the path from a registered root or a `./' feature.
+An explicit absolute PATH names either the file or a base directory.
+Keep a .el filename or a path that `imp-path-load-file' locates on disk.
+Otherwise append all of FEATURE's segments to the directory."
+  (cond ((null path)
+         (let ((inferred (imp-path-of-feature feature)))
+           (unless (file-name-absolute-p inferred)
+             (imp--path-error 'imp-path-for-load
+                              "Cannot infer a path for %S. Specify :path or register a root."
+                              feature))
+           inferred))
+        ((or (string-suffix-p ".el" path) (imp-path-load-file path))
+         path)
+        (t
+         (imp-path path (string-join (imp-feature-split feature) "/")))))
+
+
 (defun imp-path-relative (root path)
   "Get segment of PATH that is relative to ROOT.
 

@@ -516,96 +516,9 @@ ARGS should be the raw args list from func `imp-parser-normalize-keywords'."
 ;; (imp-parser-normalize-paths :user :path '(user-emacs-directory))
 ;; (imp-parser-normalize-paths :user :path '(foo))
 
-(defun imp-parser-normalize-path-feature (feature keyword path)
-  "Add the relevant parts of FEATURE to PATH.
-
-PATH can be nil.
-
-Return nil if errored. Caller is expected to have a better understanding of
-what to say to end user."
-  ;; We're done if path itself is a full, loadable path.
-  (if (imp-path-load-file path)
-      path
-
-    ;; TODO: use `imp-path-of-feature' here.
-    (let* ((funcname 'imp-parser-normalize-path-feature)
-           (append-to-path (imp-feature-split feature)))
-      (unless path
-        (message "path00: %S\nappend: %S" path append-to-path)
-        ;; No path. We need to get an absolute path from FEATURE.
-        ;; If we can't get one, we'll have to error.
-        (cond
-         ;; Do we know about this feature's root path?
-         ((setq path (imp-path-root-get feature))
-          (setq append-to-path (imp-feature-unrooted feature)))
-
-         ;; Does it start with a "./"?
-         ((string-prefix-p "./" (symbol-name feature))
-          ;; Absolute path is "here".
-          (setq path (imp-path-current-dir))
-          ;; `(imp-feature-split './foo) == '(. foo)
-          ;; Delete the "." from that.
-          (setq append-to-path (cdr append-to-path)))
-
-         ;; Error: An absolute path does not exist.
-         ;; But we want our caller to error as they'll have more info for
-         ;; a better error message.
-         ;; So... just leave path as nil.
-         (t
-          nil)))
-      (message "path01: %S\nappend: %S" path append-to-path)
-
-      ;; Should we append FEATURE to path?
-      (when (and (stringp path)
-                 (file-name-absolute-p path)
-                 ;; hack. A better file/dir check should be done (or else none).
-                 (not (string-suffix-p ".el" path)))
-        ;; Add (the rest of) FEATURE to the end of path.
-        (setq path (imp-path path
-                            (mapconcat #'imp--feature-string append-to-path "/"))))
-
-      path)))
-;; (imp-parser-normalize-path-feature './foo :path nil)
-;; (imp-parser-normalize-path-feature 'imp/foo :path nil)
-;; (imp-parser-normalize-path-feature 'imp/foo :path "/jeff")
-
 (defun imp-parser-normalize/:path (feature keyword args)
-  "Normalize `:path' ARGS to absolute & canonical path string.
-
-If ARGS is `guess', make a guess at where the path to FEATURE probably is:
-  1) Using FEATURE's root path.
-  2) Using Emacs's current working directory.
-Else ARGS will be used as-is for the path.
-
-If the path is relative, root it in one of:
-  1) FEATURE's root path
-  2) `user-emacs-directory'"
-  (let* ((funcname 'imp-parser-normalize/:path)
-         ;; Normalize to canonical, absolute path(s).
-         (paths (imp-parser-normalize-paths feature keyword args))
-         (feature-path (imp-feature-split feature))
-         ;; Normalize path list to one path.
-         ;; `imp-parser-normalize-paths' works on and returns lists.
-         (path (car paths)))
-
-    ;; Apply any relevant parts of FEATURE to PATH.
-    ;; FEATURE can be part of or even all of the path.
-    ;; Does nothing if PATH is already a valid load path.
-    (setq path (imp-parser-normalize-path-feature feature keyword path))
-
-    ;; Verify: We got an absolute path, right?
-    (unless (and (stringp path)
-                 (file-name-absolute-p path))
-      (imp--error funcname
-                  "%S: `%S' should end up with an absolute path: got: %S -> %S -> %S"
-                  feature
-                  keyword
-                  args
-                  paths
-                  path))
-
-    (message "NORMAL PATH: %S" path)
-    path))
+  "Resolve the first of ARGS or infer the load path from FEATURE."
+  (imp-path-for-load feature (car (imp-parser-normalize-paths feature keyword args))))
 ;; (imp-parser-normalize/:path 'user :path '("/foo/bar"))
 ;; (imp-parser-normalize/:path 'user :path '("foo/bar"))
 ;; (imp-parser-normalize/:path 'user :path '("/foo/bar" "baz/qux"))
