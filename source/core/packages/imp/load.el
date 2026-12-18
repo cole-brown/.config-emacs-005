@@ -644,33 +644,8 @@ no keyword implies `:all'."
 
 
 ;;------------------------------------------------------------------------------
-;;; The Main Macro(es)
+;;; The `imp' Macro
 ;;------------------------------------------------------------------------------
-
-(defmacro imp-core (feature args)
-  `(let* ((feature* (imp-parser-normalize-feature ,feature))
-          (args* (imp-parser-normalize-keywords feature* ,args))
-          (imp-parser--form
-           (if (eq imp-parser-verbose 'debug)
-               (concat "\n\n"
-                       (pp-to-string `(imp feature* ,@,args))
-                       "\n  -->\n\n"
-                       (pp-to-string `(imp feature* ,@args*))
-                       "\n  ==>\n\n"
-                       (pp-to-string
-                        (macroexp-progn
-                         (let ((imp-parser-verbose 'errors)
-                               (imp-parser-expand-minimally t))
-                           (imp-parser-process-keywords feature* args*)))))
-             "")))
-     (when (eq imp-parser-verbose 'debug)
-       (message (make-string 40 ?━))
-       (message "%s" feature*)
-       (message (make-string 40 ?━))
-       (message "%s" imp-parser--form))
-
-     (imp-parser-process-keywords feature* args*)))
-;; (macroexpand-1 (imp-core 'user:/config/emacs/custom))
 
 ;;;###autoload
 (defmacro imp (feature &rest args)
@@ -747,31 +722,17 @@ Usage:
                loaded it is as if `:after' was not specified."
   (declare (indent defun))
   (unless (memq :disabled args)
-    (macroexp-progn
-     (imp-parser-concat
-      ;; (when imp-parser-compute-statistics
-      ;;   `((imp-parser-statistics-gather :imp ',feature nil)))
-
-      ;; Let errors bubble up for now. They're more useful for debugging
-      ;; and I don't have `imp-parser' integrated with imp's preexisting
-      ;; debug/error stuff.
-      (imp-core feature args)
-
-      ;; (if (memq imp-parser-verbose '(errors debug))
-      ;;     (imp-core feature args)
-      ;;   (condition-case-unless-debug err
-      ;;       (imp-core feature args)
-      ;;     (error
-      ;;      (ignore
-      ;;       (display-warning
-      ;;        'imp
-      ;;        (format "Failed to parse package %s: %s"
-      ;;                feature (error-message-string err))
-      ;;        :error)))))
-
-      ;; (when imp-parser-compute-statistics
-      ;;   `((imp-parser-statistics-gather :imp ',feature t)))
-      ))))
+    (let* ((name (imp-parser-normalize-feature feature))
+           ;; Keyword aliases are rewritten in place.  Keep the original form intact.
+           (keywords (imp-parser-normalize-keywords name (copy-sequence args)))
+           (expansion (macroexp-progn (imp-parser-process-keywords name keywords))))
+      (when (eq imp-parser-verbose 'debug)
+        (message "%s\n%s\n%s\n\n%s\n  -->\n\n%s\n  ==>\n\n%s"
+                 (make-string 40 ?━) name (make-string 40 ?━)
+                 (pp-to-string `(imp ,feature ,@args))
+                 (pp-to-string `(imp ,name ,@keywords))
+                 (pp-to-string expansion)))
+      expansion)))
 
 
 ;;------------------------------------------------------------------------------
