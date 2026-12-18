@@ -19,7 +19,7 @@
 
 (require 'cl-lib)
 
-(imp-require path:/path)
+(imp-feature-assert 'path:/path)
 
 
 ;;------------------------------------------------------------------------------

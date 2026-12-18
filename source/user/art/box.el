@@ -17,7 +17,7 @@
 
 
 (require 'hydra)
-(imp-require 'buffer 'manage)
+(imp-feature-assert 'buffer:/manage)
 
 
 ;;------------------------------------------------------------------------------

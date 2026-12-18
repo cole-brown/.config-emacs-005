@@ -28,8 +28,8 @@
 
 
 (require 'seq)
-(imp-require 'alist:/internal)
-(imp-require 'alist:/generic)
+(imp-feature-assert 'alist:/internal)
+(imp-feature-assert 'alist:/generic)
 
 
 ;;------------------------------------------------------------------------------

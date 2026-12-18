@@ -24,7 +24,7 @@
 (require 'seq)
 (require 'dash)
 
-(imp-require taskspace:/group)
+(imp-feature-assert 'taskspace:/group)
 
 
 ;;------------------------------------------------------------------------------

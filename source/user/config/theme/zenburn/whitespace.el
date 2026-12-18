@@ -28,7 +28,7 @@
          (imp-path-current-file)))
 
 
-(imp-require theme face)
+(imp-feature-assert 'theme:/face)
 
 
 ;;------------------------------------------------------------------------------

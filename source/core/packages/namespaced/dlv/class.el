@@ -22,8 +22,8 @@
 ;;
 ;;; Code:
 
-(imp-require dlv:/debug)
-(imp-require dlv:/path)
+(imp-feature-assert 'dlv:/debug)
+(imp-feature-assert 'dlv:/path)
 
 
 ;;------------------------------------------------------------------------------

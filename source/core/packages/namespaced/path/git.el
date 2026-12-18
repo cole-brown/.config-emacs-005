@@ -17,7 +17,7 @@
 ;;; Code:
 
 
-(imp-require path:/path)
+(imp-feature-assert 'path:/path)
 
 
 ;; TODO:path: how to autoload / lazy require magit for these functions?

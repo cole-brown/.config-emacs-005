@@ -17,7 +17,7 @@
 ;;
 ;;; Code:
 
-(imp-require-assert :elisp 'functions)
+(imp-feature-assert 'elisp:/functions)
 
 
 ;;------------------------------------------------------------------------------

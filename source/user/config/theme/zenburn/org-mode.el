@@ -46,7 +46,7 @@
 ;; Oh, hey; you're alive. Good job.
 
 
-(imp-require theme:/face)
+(imp-feature-assert 'theme:/face)
 
 
 ;;------------------------------------------------------------------------------

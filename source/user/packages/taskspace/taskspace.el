@@ -24,9 +24,9 @@
 (require 'cl-lib)
 (require 'org) ; org-element
 
-(imp-require taskspace:/group)
-(imp-require taskspace:/path)
-(imp-require taskspace:/prompt)
+(imp-feature-assert 'taskspace:/group)
+(imp-feature-assert 'taskspace:/path)
+(imp-feature-assert 'taskspace:/prompt)
 
 
 ;;------------------------------------------------------------------------------

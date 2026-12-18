@@ -23,8 +23,8 @@
 
 (require 'cl-lib)
 
-(imp-require taskspace:/group)
-(imp-require taskspace:/naming)
+(imp-feature-assert 'taskspace:/group)
+(imp-feature-assert 'taskspace:/naming)
 
 
 ;;------------------------------------------------------------------------------

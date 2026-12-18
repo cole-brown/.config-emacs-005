@@ -17,8 +17,8 @@
 ;;; Code:
 
 
-(imp-require str:/normalize)
-(imp-require str:/string)
+(imp-feature-assert 'str:/normalize)
+(imp-feature-assert 'str:/string)
 
 
 ;;------------------------------------------------------------------------------

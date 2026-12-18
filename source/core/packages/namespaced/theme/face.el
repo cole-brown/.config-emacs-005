@@ -24,8 +24,8 @@
 ;;
 ;;; Code:
 
-(imp-require str:/normalize)
-(imp-require elisp:/functions)
+(imp-feature-assert 'str:/normalize)
+(imp-feature-assert 'elisp:/functions)
 
 
 ;;------------------------------------------------------------------------------

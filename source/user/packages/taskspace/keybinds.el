@@ -16,7 +16,7 @@
 ;;
 ;;; Code:
 
-(imp-require taskspace:/taskspace)
+(imp-feature-assert 'taskspace:/taskspace)
 
 
 ;;------------------------------------------------------------------------------

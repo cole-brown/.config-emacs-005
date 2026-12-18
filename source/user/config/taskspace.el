@@ -16,7 +16,7 @@
 ;;
 ;;; Code:
 
-(imp-require datetime format)
+(imp-feature-assert 'datetime:/format)
 
 
 ;;------------------------------------------------------------------------------

@@ -27,9 +27,9 @@
 
 (require 'cl-lib)
 
-(imp-require path:/path)
-(imp-require path:/git)
-(imp-require path:/buffer)
+(imp-feature-assert 'path:/path)
+(imp-feature-assert 'path:/git)
+(imp-feature-assert 'path:/buffer)
 
 
 ;;--------------------------------------------------------------------------------

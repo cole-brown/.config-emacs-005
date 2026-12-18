@@ -18,7 +18,7 @@
 ;;; Code:
 
 
-(imp-require alist:/type/string)
+(imp-feature-assert 'alist:/type/string)
 
 
 ;;------------------------------------------------------------------------------

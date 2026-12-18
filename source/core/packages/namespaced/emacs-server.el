@@ -31,7 +31,7 @@
 
 (require 'server)
 
-(imp-require path)
+(imp-feature-assert 'path)
 
 
 ;;------------------------------------------------------------------------------

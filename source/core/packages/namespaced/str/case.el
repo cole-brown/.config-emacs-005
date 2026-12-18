@@ -43,9 +43,9 @@
 
 
 (require 'rx)
-(imp-require str:/normalize)
-(imp-require str:/string)
-(imp-require str:/regex)
+(imp-feature-assert 'str:/normalize)
+(imp-feature-assert 'str:/string)
+(imp-feature-assert 'str:/regex)
 
 
 

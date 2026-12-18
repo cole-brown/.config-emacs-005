@@ -17,7 +17,7 @@
 ;;; Code:
 
 ;; TODO-INCLUDES
-;; (imp-require unit)
+;; (imp-feature-assert 'unit)
 ;; (require 'cl-lib)
 
 

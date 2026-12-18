@@ -18,7 +18,7 @@
 ;;
 ;;; Code:
 
-(imp-require unit)
+(imp-feature-assert 'unit)
 
 ;;------------------------------------------------------------------------------
 ;; Garbage Collector Magic Hacks (`gcmh')

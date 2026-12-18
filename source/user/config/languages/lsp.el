@@ -24,8 +24,8 @@
 ;;
 ;;; Code:
 
-(imp-require 'path)
-(imp-require 'unit)
+(imp-feature-assert 'path)
+(imp-feature-assert 'unit)
 
 
 ;;------------------------------------------------------------------------------

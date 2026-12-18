@@ -30,8 +30,8 @@
 
 
 (require 'seq)
-(imp-require alist:/internal)
-(imp-require alist:/type/types)
+(imp-feature-assert 'alist:/internal)
+(imp-feature-assert 'alist:/type/types)
 
 
 ;;------------------------------------------------------------------------------

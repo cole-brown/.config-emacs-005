@@ -20,9 +20,9 @@
 ;;; Code:
 
 
-(imp-require output:/squelch)
-(imp-require unit)
-(imp-require window)
+(imp-feature-assert 'output:/squelch)
+(imp-feature-assert 'unit)
+(imp-feature-assert 'window)
 
 
 ;;------------------------------------------------------------------------------

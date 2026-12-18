@@ -35,7 +35,7 @@
 
 (require 'cl-lib)
 
-(imp-require elisp:/functions)
+(imp-feature-assert 'elisp:/functions)
 
 
 ;;------------------------------------------------------------------------------

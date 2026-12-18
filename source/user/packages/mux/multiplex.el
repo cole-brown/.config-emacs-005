@@ -24,9 +24,9 @@
 
 (require 'cl-lib)
 
-(imp-require 'str)
-(imp-require 'path)
-(imp-require 'buffer)
+(imp-feature-assert 'str)
+(imp-feature-assert 'path)
+(imp-feature-assert 'buffer)
 
 
 ;;------------------------------------------------------------------------------

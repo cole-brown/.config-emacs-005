@@ -17,8 +17,8 @@
 ;;; Code:
 
 
-(imp-require str)
-(imp-require elisp:/functions)
+(imp-feature-assert 'str)
+(imp-feature-assert 'elisp:/functions)
 
 ;; TODO: defaliases for emacs's path functions?
 ;;   - file-name-as-directory == path->dir ?

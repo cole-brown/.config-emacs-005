@@ -13,7 +13,7 @@
 ;;; Commentary:
 
 
-(imp-require elisp:/functions)
+(imp-feature-assert 'elisp:/functions)
 
 ;;----------------------------------------------------------------------------
 ;; Line Joining Hydra, Emacs

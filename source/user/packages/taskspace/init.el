@@ -202,9 +202,9 @@
 (require 'seq)
 (require 'org)
 
-(imp-require dlv)
-(imp-require path)
-(imp-require unit)
+(imp-feature-assert 'dlv)
+(imp-feature-assert 'path)
+(imp-feature-assert 'unit)
 
 
 ;;------------------------------------------------------------------------------

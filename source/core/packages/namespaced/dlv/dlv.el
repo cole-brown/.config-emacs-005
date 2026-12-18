@@ -17,9 +17,9 @@
 ;;; Code:
 
 
-(imp-require dlv:/debug)
-(imp-require dlv:/path)
-(imp-require dlv:/class)
+(imp-feature-assert 'dlv:/debug)
+(imp-feature-assert 'dlv:/path)
+(imp-feature-assert 'dlv:/class)
 
 
 ;;------------------------------------------------------------------------------

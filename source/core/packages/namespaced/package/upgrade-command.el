@@ -18,7 +18,7 @@
 
 
 (require 'rx)
-(imp-require package:/upgrade/mode)
+(imp-feature-assert 'package:/upgrade/mode)
 
 
 ;;--------------------------------------------------------------------------------

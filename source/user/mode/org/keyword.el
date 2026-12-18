@@ -19,7 +19,7 @@
 ;;; Code:
 
 
-(imp-require buffer delete)
+(imp-feature-assert 'buffer:/delete)
 
 
 ;;------------------------------------------------------------------------------

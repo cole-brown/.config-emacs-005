@@ -16,10 +16,10 @@
 ;;
 ;;; Code:
 
-(imp-require elisp)
-(imp-require str)
-(imp-require datetime)
-(imp-require user:/config/emacs/keybinds)
+(imp-feature-assert 'elisp)
+(imp-feature-assert 'str)
+(imp-feature-assert 'datetime)
+(imp-feature-assert 'user:/config/emacs/keybinds)
 
 (require 'hydra)
 (require 'keymap)

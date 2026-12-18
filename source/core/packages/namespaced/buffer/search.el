@@ -20,7 +20,7 @@
 (require 'cl-lib)
 
 
-(imp-require buffer:/narrow)
+(imp-feature-assert 'buffer:/narrow)
 
 
 ;;------------------------------------------------------------------------------
