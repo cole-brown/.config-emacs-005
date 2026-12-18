@@ -41,7 +41,7 @@
 
 
 ;;------------------------------------------------------------------------------
-;; Error Handling
+;; Path Errors and Validation
 ;;------------------------------------------------------------------------------
 
 (defun imp--path-error (caller string &rest args)
@@ -49,43 +49,29 @@
   (imp--output :error caller string args 'imp-path-error))
 
 
-;;------------------------------------------------------------------------------
-;; Path Builders
-;;------------------------------------------------------------------------------
+(defun imp--path-validate (path)
+  "PATH is an absolute path string."
+  (cond ((not (stringp path))
+         (imp--path-error 'imp--path-validate
+                          "PATH must be string. Got a %s: '%s'"
+                          (type-of path)
+                          path))
 
-(defun imp-path-split (path)
-  "Split PATH into a list of dir/file names.
+        ((not (file-name-absolute-p path))
+         (imp--path-error 'imp--path-validate
+                          "PATH string must be an absolute path. Got: '%s'"
+                          path))
 
-(imp-path-split \"/path/to/some/where.txt\")
-  => (\"path\" \"to\" \"some\" \"where.txt\")
-
-Split on forward or backward slash if `system-type' is `windows-nt'.
-Else split on forward slash only."
-  (declare (side-effect-free t))
-  (if (stringp path)
-      (string-split path
-                    ;; Only backslashes if Windows path.
-                    (if (eq system-type 'windows-nt)
-                        (rx (any "/" "\\"))
-                      (rx "/"))
-                    t)
-    (imp--path-error 'imp-path-split
-                     "PATH must be a string; got '%s'. PATH = %S"
-                     (type-of path)
-                     path)))
-;; (imp-path-split (imp-path-current-file))
-;; (imp-path-split "/path/to/some/where.txt")
-;; (imp-path-split "C:\\path\\to\\some\\where.txt")
-;; (imp-path-split :foo)
-;; (imp-ignore-errors (imp-path-split :foo))
+        ;; OK: PATH is string and absolute path
+         (t
+          path)))
 
 
 ;;------------------------------------------------------------------------------
-;; Path Macros
+;; Macro Expansion Helpers
 ;;------------------------------------------------------------------------------
 
 (eval-and-compile
-  ;; TODO: Move to Path Builders section? Or Internal Helpers? Macro Helpers?
   (defun imp--path-normalize-segment (segment)
     "Normalize SEGMENT syntax for `imp-path' and `imp-path-join'.
 
@@ -132,7 +118,6 @@ the filesystem."
                (type-of segment)
                segment))))
 
-  ;; TODO: Move to Path Builders section?
   (defun imp--path-join-segment (joined segment)
     "Return a path expression with SEGMENT prepended to JOINED.
 
@@ -167,7 +152,6 @@ evaluate either argument, invoke file-name handlers, or access the filesystem."
                   joined))
       `(concat (file-name-as-directory ,segment) ,joined)))
 
-  ;; TODO: Move to Path Builders section?
   (defun imp--path-expand (segments)
     "Return a standard Elisp expression joining flat path SEGMENTS.
 
@@ -190,6 +174,10 @@ Invalid segment syntax may signal an error."
           (setq joined (imp--path-join-segment joined segment)))
         joined))))
 
+
+;;------------------------------------------------------------------------------
+;; Path Construction Macros
+;;------------------------------------------------------------------------------
 
 (defmacro imp-path-join (&rest segments)
   "Join flat SEGMENTS without making relative paths absolute.
@@ -236,29 +224,216 @@ shortens the result.  See `imp-path-join' to keep relative paths relative."
 
 
 ;;------------------------------------------------------------------------------
-;; Path Validation
+;; Path Components
 ;;------------------------------------------------------------------------------
 
-(defun imp--path-validate (path)
-  "PATH is an absolute path string."
-  (cond ((not (stringp path))
-         (imp--path-error 'imp--path-validate
-                          "PATH must be string. Got a %s: '%s'"
-                          (type-of path)
-                          path))
+(defun imp-path-split (path)
+  "Split PATH into a list of dir/file names.
 
-        ((not (file-name-absolute-p path))
-         (imp--path-error 'imp--path-validate
-                          "PATH string must be an absolute path. Got: '%s'"
-                          path))
+(imp-path-split \"/path/to/some/where.txt\")
+  => (\"path\" \"to\" \"some\" \"where.txt\")
 
-        ;; OK: PATH is string and absolute path
-         (t
-          path)))
+Split on forward or backward slash if `system-type' is `windows-nt'.
+Else split on forward slash only."
+  (declare (side-effect-free t))
+  (if (stringp path)
+      (string-split path
+                    ;; Only backslashes if Windows path.
+                    (if (eq system-type 'windows-nt)
+                        (rx (any "/" "\\"))
+                      (rx "/"))
+                    t)
+    (imp--path-error 'imp-path-split
+                     "PATH must be a string; got '%s'. PATH = %S"
+                     (type-of path)
+                     path)))
+;; (imp-path-split (imp-path-current-file))
+;; (imp-path-split "/path/to/some/where.txt")
+;; (imp-path-split "C:\\path\\to\\some\\where.txt")
+;; (imp-path-split :foo)
+;; (imp-ignore-errors (imp-path-split :foo))
+
+
+(defun imp-path-sans-extension (path ext)
+  "Remove EXT from PATH, if present.
+
+EXT should be a string or one of these symbols:
+  `t', `any', `:any'
+If EXT is string, only remove PATH's extension if it matches EXT.
+If EXT is a valid symbol, remove whatever extension that PATH has.
+
+(imp-path-sans-extension \"jeff/jill.el\" \".el\")
+  ->\"jeff/jill\""
+  (let ((any-ext '(t any :any)))
+    ;; NOTE: This should work with just about any path/file string,
+    ;; so go easy on input validation.
+    (cond ((and (not (stringp ext))
+                (not (memq ext any-ext)))
+           (imp--path-error 'imp-path-sans-extension
+                            "EXT must be a string. Got %S: %S"
+                            (type-of ext)
+                            ext))
+          ((not (stringp path))
+           (imp--path-error 'imp-path-sans-extension
+                            "PATH must be a string. Got %S: %S"
+                            (type-of path)
+                            path))
+          ;; Remove whatever EXT.
+          ((memq ext any-ext)
+           (file-name-sans-extension path))
+          ;; Remove specific EXT.
+          ((string= (file-name-extension path)
+                    (string-remove-prefix "." ext))
+           (file-name-sans-extension path))
+          ;; EXT not found to remove; return original PATH.
+          (t
+           path))))
+;; (imp-path-sans-extension "foo/bar/" ".el")
+;; (imp-path-sans-extension "foo/bar/" t)
+;; (imp-path-sans-extension "foo/bar/baz.el" ".el")
+;; (imp-path-sans-extension "foo/bar/baz.el" "el")
+;; (imp-path-sans-extension "foo/bar/baz.el" :any)
+
+
+(defun imp-path-parent (path)
+  "Return the parent directory component of PATH."
+  (cond
+   ;;------------------------------
+   ;; Validation
+   ;;------------------------------
+   ((not (stringp path))
+    (imp--path-error 'imp-path-parent
+                     "PATH must be a string. Got %S: %S"
+                     (type-of path)
+                     path))
+
+   ;;------------------------------
+   ;; Figure out path type so we can figure out parent.
+   ;;------------------------------
+   ;; Directory path?
+   ((string= (file-name-as-directory path) path)
+    ;; First get the dirname:      "/foo/bar/" -> "/foo/bar"
+    ;; Then get its parent dir:    "/foo/bar"  -> "/foo/"
+    ;; Then get the parent's name: "/foo/"     -> "/foo"
+    (directory-file-name
+     (file-name-directory
+      (directory-file-name path))))
+
+   ;; File path?
+   (t
+    ;; First get its parent dir:   "/foo/bar.el" -> "/foo/"
+    ;; Then get the parent's name: "/foo/"       -> "/foo"
+    (directory-file-name (file-name-directory path)))))
+;; (imp-path-parent "/foo/bar/")
+;; (imp-path-parent "/foo/bar.el")
 
 
 ;;------------------------------------------------------------------------------
-;; Path Normalization
+;; Current File and Directory
+;;------------------------------------------------------------------------------
+
+(defun imp-path-current-file ()
+  "Return the path of the file this function is called from."
+  (cond
+   ;;------------------------------
+   ;; Look for a valid "current file" variable.
+   ;;------------------------------
+   ((bound-and-true-p byte-compile-current-file))
+
+   ((bound-and-true-p load-file-name))
+
+   ((stringp (car-safe current-load-list))
+    (car current-load-list))
+
+   ;; Indirect buffers don't have a `buffer-file-name'; you need to get their
+   ;; base buffer first. But direct buffers have a `nil' base buffer, so... this
+   ;; works for both direct and indirect buffers:
+   ((buffer-file-name (buffer-base-buffer)))
+
+   ;;------------------------------
+   ;; Error: Didn't find anything valid.
+   ;;------------------------------
+   (t
+    (imp--path-error 'imp-path-current-file
+                     "Cannot get this file-path"))))
+;; (imp-path-current-file)
+
+
+(defun imp-path-current-dir ()
+  "Return the directory path of the file this is called from."
+  (directory-file-name (file-name-directory (imp-path-current-file))))
+;; (imp-path-current-dir)
+
+
+(defun imp-file-current (&optional no-ext)
+  "Return the current filename, omitting its last extension if NO-EXT is non-nil."
+  (let ((path (imp-path-current-file)))
+    (if no-ext (file-name-base path) (file-name-nondirectory path))))
+;; (imp-file-current)
+;; (imp-file-current t)
+
+
+;;------------------------------------------------------------------------------
+;; Locating Loadable Files
+;;------------------------------------------------------------------------------
+
+(defun imp-path-load-file (path-absolute)
+  "Locate PATH-ABSOLUTE on disk, trying load suffixes only if needed."
+  (when (stringp path-absolute)
+    (let ((suffixes (get-load-suffixes)))
+      (locate-file path-absolute '("/")
+                   (unless (seq-some (lambda (ext) (string-suffix-p ext path-absolute))
+                                     suffixes)
+                     suffixes)))))
+
+
+;;------------------------------------------------------------------------------
+;; Feature Roots
+;;------------------------------------------------------------------------------
+
+(defun imp-path-root-set (feature dirpath)
+  "Register DIRPATH as the root of FEATURE for future `imp-require' calls.
+
+Check that a new root names an existing directory.  Repeating the same
+registration is harmless."
+  (let* ((base (imp-feature-first feature))
+         (root (imp-path dirpath))
+         (existing (imp-path-root-get base :no-error)))
+    (cond (existing
+           (unless (string= existing root)
+             (imp--path-error 'imp-path-root-set
+                              "Feature %S already has root %S, cannot set it to %S"
+                              base existing root)))
+          ((not (file-directory-p root))
+           (imp--path-error 'imp-path-root-set
+                            "Path does not exist or is not a directory: %s" root))
+          (t
+           (push (list base root) imp-roots)))))
+;; (imp-path-root-set 'imp (imp-path-current-dir))
+
+
+(defun imp-path-root-get (feature &optional no-error?)
+  "Return the registered root directory for FEATURE.
+If NO-ERROR? is non-nil, return nil for an unknown root."
+  (if-let* ((dir (car (imp--alist-get-value (imp-feature-first feature) imp-roots))))
+      (imp-path dir)
+    (unless no-error?
+      (imp--path-error 'imp-path-root-get "Feature has no root: %S" feature))))
+;; (imp-path-root-get 'imp)
+;; (imp-path-root-get 'imp 'no-error)
+;; (imp-path-root-get 'dne)
+;; (imp-path-root-get 'dne t)
+
+
+(defun imp-path-root-delete (feature)
+  "Delete the root path for FEATURE."
+  (imp--alist-delete (imp-feature-first feature) imp-roots))
+;; imp-roots
+;; (imp-path-root-delete 'imp)
+
+
+;;------------------------------------------------------------------------------
+;; Feature and Relative Paths
 ;;------------------------------------------------------------------------------
 
 (defun imp-path-of-feature (feature)
@@ -326,187 +501,6 @@ PATH should be an absolute path string."
 ;; (imp-path-relative 'imp:/path (imp-path (imp-path-current-dir) "path/to/thing"))
 ;; (imp-path-relative (imp-path-current-dir) (imp-path (imp-path-current-dir) "path/to/thing"))
 ;; (imp-path-relative nil (imp-path (imp-path-current-dir) "path/to/thing"))
-
-
-;;------------------------------------------------------------------------------
-;; File Helpers
-;;------------------------------------------------------------------------------
-
-(defun imp-file-current (&optional no-ext)
-  "Return the current filename, omitting its last extension if NO-EXT is non-nil."
-  (let ((path (imp-path-current-file)))
-    (if no-ext (file-name-base path) (file-name-nondirectory path))))
-;; (imp-file-current)
-;; (imp-file-current t)
-
-(defun imp-path-sans-extension (path ext)
-  "Remove EXT from PATH, if present.
-
-EXT should be a string or one of these symbols:
-  `t', `any', `:any'
-If EXT is string, only remove PATH's extension if it matches EXT.
-If EXT is a valid symbol, remove whatever extension that PATH has.
-
-(imp-path-sans-extension \"jeff/jill.el\" \".el\")
-  ->\"jeff/jill\""
-  (let ((any-ext '(t any :any)))
-    ;; NOTE: This should work with just about any path/file string,
-    ;; so go easy on input validation.
-    (cond ((and (not (stringp ext))
-                (not (memq ext any-ext)))
-           (imp--path-error 'imp-path-sans-extension
-                            "EXT must be a string. Got %S: %S"
-                            (type-of ext)
-                            ext))
-          ((not (stringp path))
-           (imp--path-error 'imp-path-sans-extension
-                            "PATH must be a string. Got %S: %S"
-                            (type-of path)
-                            path))
-          ;; Remove whatever EXT.
-          ((memq ext any-ext)
-           (file-name-sans-extension path))
-          ;; Remove specific EXT.
-          ((string= (file-name-extension path)
-                    (string-remove-prefix "." ext))
-           (file-name-sans-extension path))
-          ;; EXT not found to remove; return original PATH.
-          (t
-           path))))
-;; (imp-path-sans-extension "foo/bar/" ".el")
-;; (imp-path-sans-extension "foo/bar/" t)
-;; (imp-path-sans-extension "foo/bar/baz.el" ".el")
-;; (imp-path-sans-extension "foo/bar/baz.el" "el")
-;; (imp-path-sans-extension "foo/bar/baz.el" :any)
-
-
-;;------------------------------------------------------------------------------
-;; Path Helpers
-;;------------------------------------------------------------------------------
-
-(defun imp-path-parent (path)
-  "Return the parent directory component of PATH."
-  (cond
-   ;;------------------------------
-   ;; Validation
-   ;;------------------------------
-   ((not (stringp path))
-    (imp--path-error 'imp-path-parent
-                     "PATH must be a string. Got %S: %S"
-                     (type-of path)
-                     path))
-
-   ;;------------------------------
-   ;; Figure out path type so we can figure out parent.
-   ;;------------------------------
-   ;; Directory path?
-   ((string= (file-name-as-directory path) path)
-    ;; First get the dirname:      "/foo/bar/" -> "/foo/bar"
-    ;; Then get its parent dir:    "/foo/bar"  -> "/foo/"
-    ;; Then get the parent's name: "/foo/"     -> "/foo"
-    (directory-file-name
-     (file-name-directory
-      (directory-file-name path))))
-
-   ;; File path?
-   (t
-    ;; First get its parent dir:   "/foo/bar.el" -> "/foo/"
-    ;; Then get the parent's name: "/foo/"       -> "/foo"
-    (directory-file-name (file-name-directory path)))))
-;; (imp-path-parent "/foo/bar/")
-;; (imp-path-parent "/foo/bar.el")
-
-
-(defun imp-path-current-file ()
-  "Return the path of the file this function is called from."
-  (cond
-   ;;------------------------------
-   ;; Look for a valid "current file" variable.
-   ;;------------------------------
-   ((bound-and-true-p byte-compile-current-file))
-
-   ((bound-and-true-p load-file-name))
-
-   ((stringp (car-safe current-load-list))
-    (car current-load-list))
-
-   ;; Indirect buffers don't have a `buffer-file-name'; you need to get their
-   ;; base buffer first. But direct buffers have a `nil' base buffer, so... this
-   ;; works for both direct and indirect buffers:
-   ((buffer-file-name (buffer-base-buffer)))
-
-   ;;------------------------------
-   ;; Error: Didn't find anything valid.
-   ;;------------------------------
-   (t
-    (imp--path-error 'imp-path-current-file
-                     "Cannot get this file-path"))))
-;; (imp-path-current-file)
-
-
-(defun imp-path-current-dir ()
-  "Return the directory path of the file this is called from."
-  (directory-file-name (file-name-directory (imp-path-current-file))))
-;; (imp-path-current-dir)
-
-
-;;------------------------------------------------------------------------------
-;; `load' Paths
-;;------------------------------------------------------------------------------
-
-(defun imp-path-load-file (path-absolute)
-  "Locate PATH-ABSOLUTE on disk, trying load suffixes only if needed."
-  (when (stringp path-absolute)
-    (let ((suffixes (get-load-suffixes)))
-      (locate-file path-absolute '("/")
-                   (unless (seq-some (lambda (ext) (string-suffix-p ext path-absolute))
-                                     suffixes)
-                     suffixes)))))
-
-
-;;------------------------------------------------------------------------------
-;; Root Paths
-;;------------------------------------------------------------------------------
-
-(defun imp-path-root-set (feature dirpath)
-  "Register DIRPATH as the root of FEATURE for future `imp-require' calls.
-
-Check that a new root names an existing directory.  Repeating the same
-registration is harmless."
-  (let* ((base (imp-feature-first feature))
-         (root (imp-path dirpath))
-         (existing (imp-path-root-get base :no-error)))
-    (cond (existing
-           (unless (string= existing root)
-             (imp--path-error 'imp-path-root-set
-                              "Feature %S already has root %S, cannot set it to %S"
-                              base existing root)))
-          ((not (file-directory-p root))
-           (imp--path-error 'imp-path-root-set
-                            "Path does not exist or is not a directory: %s" root))
-          (t
-           (push (list base root) imp-roots)))))
-;; (imp-path-root-set 'imp (imp-path-current-dir))
-
-
-(defun imp-path-root-get (feature &optional no-error?)
-  "Return the registered root directory for FEATURE.
-If NO-ERROR? is non-nil, return nil for an unknown root."
-  (if-let* ((dir (car (imp--alist-get-value (imp-feature-first feature) imp-roots))))
-      (imp-path dir)
-    (unless no-error?
-      (imp--path-error 'imp-path-root-get "Feature has no root: %S" feature))))
-;; (imp-path-root-get 'imp)
-;; (imp-path-root-get 'imp 'no-error)
-;; (imp-path-root-get 'dne)
-;; (imp-path-root-get 'dne t)
-
-
-(defun imp-path-root-delete (feature)
-  "Delete the root path for FEATURE."
-  (imp--alist-delete (imp-feature-first feature) imp-roots))
-;; imp-roots
-;; (imp-path-root-delete 'imp)
 
 
 ;;------------------------------------------------------------------------------
