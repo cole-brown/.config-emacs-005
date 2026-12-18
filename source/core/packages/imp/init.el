@@ -4,8 +4,8 @@
 ;; Maintainer: Cole Brown <code@brown.dev>
 ;; URL:        https://github.com/cole-brown/.config-emacs
 ;; Created:    2021-05-07
-;; Timestamp:  2025-12-10
-;; Version:    1.1.20220413
+;; Timestamp:  2026-12-17
+;; Version:    0.4
 ;;
 ;; These are not the GNU Emacs droids you're looking for.
 ;; We can go about our business.
@@ -63,7 +63,7 @@
 ;; Constants & Variables
 ;;------------------------------------------------------------------------------
 
-(defconst imp-version "0.3.0"
+(defconst imp-version "0.4"
   "This version of `imp'.")
 
 
