@@ -20,6 +20,9 @@
            (imp-timing-buffer (buffer-name))
            (imp-timing-buffer-tail? nil)
            (imp-timing-buffer-show-auto? nil)
+           (imp-timing-sum 0.0)
+           (imp--timing-failures 0)
+           (imp--timing-finalized? nil)
            (imp--timing-indent 1)
            (imp--use-package-current nil)
            (imp--use-package-phase (make-hash-table))
@@ -89,8 +92,6 @@
 (ert-deftest imp-package-test:/deferred-config-after-summary ()
   (imp-package-test--with-tree
     (let ((imp-timing-buffer-show-auto? t)
-          (imp--timing-finalized? nil)
-          (imp-timing-sum 0.0)
           (imp--timing-indent 0)
           shown)
       (cl-letf (((symbol-function 'display-buffer)
@@ -149,7 +150,27 @@
 │ ├─FAILED cl-lib/:config: bad config
 │ └─TIME
 ├─use-package imp-missing-example...
-│ └─FAILED Cannot load imp-missing-example"))))
+│ └─FAILED Cannot load imp-missing-example"))
+    (should (= imp--timing-failures 2))))
+
+(ert-deftest imp-package-test:/failure-summary-and-restart ()
+  (imp-package-test--with-tree
+    (let ((warning-suppress-log-types '((use-package))))
+      (dotimes (_ 37)
+        (display-warning 'use-package "Cannot load example" :error)))
+    (setq imp-timing-sum 1.6764)
+    (imp--timing-final)
+    (should (string-suffix-p "
+┌──────────┬──────────────────┐
+│ total    │   1.6764 seconds │
+│ FAILURES │  37              │
+└──────────┴──────────────────┘" (buffer-string)))
+    (imp-timing-restart)
+    (imp--timing-final)
+    (should (string-suffix-p "
+┌───────┬──────────────────┐
+│ total │   0.0000 seconds │
+└───────┴──────────────────┘" (buffer-string)))))
 
 (ert-deftest imp-package-test:/startup-warning-is-still-delivered ()
   (imp-package-test--with-tree
@@ -162,6 +183,7 @@
       (should (equal delayed-warnings-list '((use-package "Cannot load example" :error nil))))
       (display-delayed-warnings)
       (should-not delayed-warnings-list)
+      (should (= imp--timing-failures 1))
       (should (equal (buffer-string) "│ └─FAILED Cannot load example")))))
 
 (ert-deftest imp-package-test:/warning-filter-and-disabled-timing ()
@@ -173,6 +195,7 @@
         (display-warning 'use-package "disabled" :error)
         (eval '(use-package cl-lib) t))
       (should (zerop (buffer-size)))
+      (should (zerop imp--timing-failures))
       (display-warning 'use-package "Cannot load example" :error)
       (should (equal (buffer-string) "│ └─FAILED Cannot load example")))))
 

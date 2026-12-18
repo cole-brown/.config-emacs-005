@@ -98,6 +98,10 @@ Example: '(imp example feature)")
   "Sum of all timings at indent 0 level.")
 
 
+(defvar imp--timing-failures 0
+  "Number of FAILED entries logged since timing started.")
+
+
 (defvar imp--timing-finalized? nil
   "Non-nil once the current timing summary has been printed.")
 
@@ -154,37 +158,7 @@ Args to this format string are:
 
 
 (defconst imp--timing-format-time-total
-  (concat "\n"
-          ;;---
-          ;; Open Box.
-          ;;---
-          "┌───────┬──────────────────┐\n"
-          "│ total │ "
-          ;;---
-          ;; Start of Line
-          ;;---
-
-          ;;---
-          ;; Elapsed Seconds Format
-          ;;---
-          ;; Format total elapsed time like: "111.2345", "  1.2345", etc.
-          "%"                             ; Fill with spaces.
-          (number-to-string
-           (+ 3 1 imp--timing-precision)) ; Full seconds precision + "." + fractional seconds precision
-          "."
-          (number-to-string
-           imp--timing-precision)         ; Fractional seconds precision
-          "f"                             ; Format as a floating point.
-
-          ;;---
-          ;; End of Line
-          ;;---
-          " seconds │\n"
-
-          ;;---
-          ;; Close Box.
-          ;;---
-          "└───────┴──────────────────┘")
+  (format "%%.%df seconds" imp--timing-precision)
   "String format for total elapsed time according to `imp-timing-sum'.")
 
 
@@ -562,9 +536,10 @@ Return result of evaluating BODY."
 ;;------------------------------------------------------------------------------
 
 (defun imp-timing-restart ()
-  "Reset the total and resume automatic display if enabled.
+  "Reset elapsed time and failure count and resume automatic display if enabled.
 Print a separator in an existing timing buffer except for *Messages*."
   (setq imp-timing-sum 0.0
+        imp--timing-failures 0
         imp--timing-finalized? nil)
 
   ;; Broken up because it's too early for this... :|
@@ -584,15 +559,28 @@ Print a separator in an existing timing buffer except for *Messages*."
     nil)))
 
 
+(defun imp--timing-summary ()
+  "Return the total box with a count of failures if any were logged."
+  (let ((elapsed (format imp--timing-format-time-total imp-timing-sum)))
+    (if (zerop imp--timing-failures)
+        (format "
+┌───────┬──────────────────┐
+│ total │ %16s │
+└───────┴──────────────────┘" elapsed)
+      (format "
+┌──────────┬──────────────────┐
+│ total    │ %16s │
+│ FAILURES │ %-16s │
+└──────────┴──────────────────┘" elapsed (format "%3d" imp--timing-failures)))))
+
+
 (defun imp--timing-final (&optional separator-line?)
   "Actually output the total timing summary.
 
 If SEPARATOR-LINE? is non-nil, print out `imp--timing-separator-final' after
 final timing message."
   (when (imp-timing-enabled?)
-    (imp--timing-buffer-insert
-     (format imp--timing-format-time-total
-             imp-timing-sum))
+    (imp--timing-buffer-insert (imp--timing-summary))
     (setq imp--timing-finalized? t)
     (when separator-line?
       (imp--timing-buffer-insert imp--timing-separator-final))))

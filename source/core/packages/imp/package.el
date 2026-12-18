@@ -75,6 +75,7 @@ Include configuration that runs after the declaration has returned."
     (when (string-prefix-p "Cannot load " message)
       (remhash imp--use-package-current imp--use-package-phase)
       (setq imp--use-package-current nil))
+    (cl-incf imp--timing-failures)
     (imp--timing-message (if imp--use-package-current :branch :leaf)
                          "FAILED %s" message)))
 
