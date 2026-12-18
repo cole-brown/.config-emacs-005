@@ -24,8 +24,8 @@
 (imp-timing '(user mode org)
  (imp-path-current-file)
 
- (imp keyword :path pwd)
- (imp link :path pwd))
+ (imp ./keyword)
+ (imp ./link))
 
 
 ;;------------------------------------------------------------------------------

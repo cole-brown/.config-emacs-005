@@ -37,7 +37,7 @@
 ;;   :after org)
 
 ;; Skip agenda for now... It doesn't jive well with hundreds of org files...
-;; (imp agenda :path pwd)
+;; (imp ./agenda)
 
 
 ;; ;;------------------------------------------------------------------------------

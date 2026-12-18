@@ -280,8 +280,6 @@ and forms retain the caller's lexical scope and are evaluated at load time."
   (let ((arg (imp-parser-args-only-one keyword args)))
     (cond
      ((stringp arg) arg)
-     ((memq arg '(pwd cwd current-dir current-directory working-dir working-directory))
-      "./")
      ((memq arg '(feature root feature-root from-feature relative-to-feature))
       ":/")
      ((memq arg '(emacs .emacs .emacs.d)) 'user-emacs-directory)
@@ -594,9 +592,12 @@ Usage:
                to a string once at runtime.  Plain relative paths use
                `default-directory'.  The following shortcuts are available.
 
-                 - \"./\" or `pwd' uses the current file's directory.
+                 - \"./\" uses the current file's directory at load time.
                  - \":/\" or `root' uses FEATURE's registered root.
                  - `.emacs' uses `user-emacs-directory'.
+
+               With `:after', the current file can be the one that triggers
+               the load.  Use a registered root for a stable location.
 
                A base directory gets FEATURE's segments appended.  A .el
                filename or an existing loadable file is used as supplied.
