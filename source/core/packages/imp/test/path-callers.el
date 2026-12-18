@@ -122,6 +122,17 @@
   (should (equal (macroexpand-1 '(imp test :optional (error "too early")))
                  '(imp--load 'test :optional (error "too early")))))
 
+(ert-deftest imp-path-test:/load/literal-root-names ()
+  ;; A symbol that names a function is still a literal root.
+  (dolist (root '(car 'car "car" car:/child))
+    (should (equal (macroexpand-1 `(imp test :root ,root))
+                   '(imp--load 'test :root 'car))))
+  (dolist (args '((:root) (:root t)))
+    (should (equal (macroexpand-1 `(imp test:/child ,@args))
+                   '(imp--load 'test/child :root 'test))))
+  (dolist (args '((nil) (42) (one two) ((progn 'test))))
+    (should-error (macroexpand-1 `(imp test :root ,@args)) :type 'imp-error)))
+
 (ert-deftest imp-path-test:/load/debug-expands-once ()
   (let* ((form (list 'imp 'test:/child :when 'enabled :path 'pwd))
          (original (copy-tree form))

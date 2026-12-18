@@ -307,11 +307,14 @@ and forms retain the caller's lexical scope and are evaluated at load time."
 ;;------------------------------
 
 (defun imp-parser-normalize/:root (feature keyword args)
-  (let ((root (imp-parser-only-one
-                feature
-                (imp-parser-normalize-flag feature args)
-                #'imp-parser-normalize-symbol-or-string)))
-    (imp-feature-first (if (eq t root) feature root))))
+  "Use the first segment of a literal root name, or FEATURE for a bare flag."
+  (let ((root (if args (imp--unquote (imp-parser-args-only-one keyword args)) t)))
+    (cond ((eq root t) (imp-feature-first feature))
+          ((or (imp-parser-non-nil-symbolp root) (stringp root))
+           (imp-feature-first root))
+          (t
+           (imp--error 'imp-parser-normalize/:root
+                       "%S expects a literal symbol or string, got %S" keyword root)))))
 
 (defalias 'imp-parser-handler/:root 'imp-parser-handle-state)
 
@@ -347,7 +350,7 @@ and forms retain the caller's lexical scope and are evaluated at load time."
 ;;
 ;; (defun imp-parser-normalize/:stats (feature keyword args)
 ;;   (imp-parser-normalize-symbols feature
-;;                                 (imp-parser-normalize-flag feature args)))
+;;                                 (or args '(t))))
 ;; ;; (imp-parser-normalize/:stats 'testing :stats nil)
 ;; ;; (imp-parser-normalize/:stats 'testing :stats '(t))
 ;; ;; (imp-parser-normalize/:stats 'testing :stats '(autoshow))
@@ -619,7 +622,8 @@ Usage:
 
 :root ROOT     Create an imp feature root for ROOT at PATH given in `:path'.
                See var `imp-roots' and func `imp-path-root-set'.
-               If ROOT is t or a flag (arg-less), use first part of FEATURE.
+               ROOT is a literal symbol or string.  Use its first segment.
+               If ROOT is t or omitted, use the first segment of FEATURE.
                Example:
                  (imp imp/init
                    :path (imp-path user-emacs-directory

@@ -140,15 +140,6 @@ no more than once."
         (t
          (eval arg))))
 
-(defsubst imp-parser-normalize-symbol-or-string (keyword arg)
-  "Normalize the Lisp value given by ARG."
-  (cond ((null arg) nil)
-        ((eq t arg) t)
-        ((stringp arg) arg)
-        ((functionp arg)
-         `(funcall #',arg))
-        (t arg)))
-
 (defun imp-parser-normalize-string-eval (arg)
   "Eval ARG if a form/function. Otherwise return arg."
   (if (stringp arg)
@@ -172,12 +163,6 @@ no more than once."
 (defun imp-parser-normalize-symlist (feature keyword args)
   (imp-parser-as-one keyword args
     #'imp-parser-normalize-symbols))
-
-(defun imp-parser-normalize-flag (feature arg)
-  "Converts ARGS to '(t) if there are no args."
-  (if (null arg)
-      '(t)
-    arg))
 
 (defun imp-parser-normalize-only-one-symbol (feature keyword args)
   (imp-parser-only-one keyword args
