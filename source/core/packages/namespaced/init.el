@@ -44,6 +44,7 @@
   (imp ./package/init)
   (imp ./output/init)
   (imp ./dlv/init)
+  (imp ./emacs-server)
 
   ;; Require other namespaced libs:
   (imp "./str/init")   ; requires `elisp'
@@ -51,7 +52,6 @@
   (imp "./path/init")  ; requires `elisp', `str', `alist'
 
   (imp ./system/init)  ; requires `path'
-  (imp ./emacs-server) ; requires `path'
 
   ;; TODO: DLV!
   ;; (imp ./dlv/init)

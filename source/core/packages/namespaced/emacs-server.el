@@ -12,16 +12,17 @@
 ;;
 ;;; Commentary:
 ;;
-;; `server-running-p' doesn't work.
-;;   - http://emacshorrors.com/posts/determining-if-the-server-is-started-or-the-wonders-of-server-running-p.html
-;;     -> http://lists.gnu.org/archive/html/bug-gnu-emacs/2018-06/msg00723.html
-;; So this is actually not useful:
-;;   (unless (server-running-p) (server-start))
+;; If you start two copies of Emacs and run `server-start' in the first,
+;; `server-running-p' can return t in both.  Only the first has a live
+;; `server-process'.
 ;;
-;; These are some functions for figuring out if Emacs Server is running, so you
-;; can actually do things like that smells like it should be doing. Then maybe
-;; Emacs will collect itself into one instance, and then maybe drag-drop, send
-;; from Visual Studio, etc will work as expected.
+;; Use `emacs-server:running?' to check whether this Emacs owns a server.
+;; Use `emacs-server:running-anywhere?' before starting a named server so
+;; another Emacs can keep serving emacsclient requests.
+;;
+;; Background on the distinction
+;;   https://emacshorrors.com/posts/determining-if-the-server-is-started-or-the-wonders-of-server-running-p.html
+;;   https://lists.gnu.org/archive/html/bug-gnu-emacs/2018-06/msg00723.html
 ;;
 ;; For daemonic things, see:
 ;;   https://www.emacswiki.org/emacs/EmacsAsDaemon
@@ -30,8 +31,6 @@
 
 
 (require 'server)
-
-(imp-feature-assert 'path)
 
 
 ;;------------------------------------------------------------------------------
@@ -49,41 +48,35 @@
 ;;------------------------------------------------------------------------------
 
 (defun emacs-server:path ()
-  "Return absolute path to server file/socket if one exists, else return nil."
-  ;; I can't see any useful `server-*' vars/funcs that will actually just tell
-  ;; me which one (if any) is _in use_... So just check both.
-  (let ((path/socket (path:join server-socket-dir server-name))
-        (path/auth   (path:join server-auth-dir server-name)))
-    ;; NOTE: Can be a socket, so don't use a TYPE param (e.g. `:file').
-    (cond ((path:exists? path/socket)
-           path/socket)
-          ((path:exists? path/auth)
-           path/auth)
-          (t
-           nil))))
+  "Return the configured socket or TCP authentication file path if it exists.
+A stale file can survive a server crash."
+  (let* ((dir (if server-use-tcp server-auth-dir server-socket-dir))
+         (path (expand-file-name server-name dir)))
+    (when (file-exists-p path)
+      path)))
 ;; (emacs-server:path)
 
 
-;; `server-running-p' doesn't work.
-;;   - http://emacshorrors.com/posts/determining-if-the-server-is-started-or-the-wonders-of-server-running-p.html
-;;     -> http://lists.gnu.org/archive/html/bug-gnu-emacs/2018-06/msg00723.html
-;; (unless (server-running-p) (server-start))
-(defun emacs-server:process? ()
-  "Return non-nil if this Emacs has a server process running."
-  (bound-and-true-p server-process))
-;; (emacs-server:process?)
-
-
 (defun emacs-server:running? ()
-  "Return non-nil if this Emacs has a server running.
+  "Return this Emacs instance's live server process, or nil."
+  (when (process-live-p server-process)
+    server-process))
 
-Check for either a process (`server-process') or a socket/file."
-  ;; Is your server running?
-  ;; ...well you better go catch it!
-  (and
-   (emacs-server:process?)
-   (emacs-server:path)))
-;; (emacs-server:running?)
+(defalias 'emacs-server:process? #'emacs-server:running?)
+
+
+(defalias 'emacs-server:running-anywhere? #'server-running-p
+  "Check for server NAME in any Emacs instance using the configured transport.
+NAME defaults to `server-name'.  Return t if the server appears to be
+running, nil if absent, or :other if the TCP check is inconclusive.")
+
+
+(defun emacs-server:start-if-needed ()
+  "Start a server only if this Emacs has none and the name is available."
+  ;; `server-start' would restart our own server and disconnect its clients.
+  (unless (or (emacs-server:running?)
+              (emacs-server:running-anywhere?))
+    (server-start)))
 
 
 ;;------------------------------------------------------------------------------

@@ -77,6 +77,18 @@
 (--/exe/require "git")
 
 
+;;------------------------------------------------------------------------------
+;; Shell Editors
+;;------------------------------------------------------------------------------
+(when (or (string-blank-p (or (getenv "EDITOR") ""))
+          (string-blank-p (or (getenv "VISUAL") "")))
+  (warn "Missing shell editor settings. Add the following to ~/.bashrc
+
+export ALTERNATE_EDITOR=\"\"
+export VISUAL=\"emacsclient -r\"
+export EDITOR=\"$VISUAL\""))
+
+
 ;;┌──────────────┬─────────────────────────────────────────────────────────────┐
 ;;├──────────────┘                                                             │
 ;;│ Time the Rest                                                              │
@@ -342,6 +354,11 @@
   ;; `early-init.el' so that no GC happens during init.
   ;; TODO(core): move to core
   (imp user:/config/emacs/garbage)
+
+
+  ;; Let emacsclient reuse this GUI. Daemons start their own server.
+  (when (and (display-graphic-p) (not (daemonp)))
+    (emacs-server:start-if-needed))
 
 
   ;;----------------------------------------------------------------------------
