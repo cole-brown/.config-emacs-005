@@ -22,12 +22,17 @@
                    "/tmp/imp-path-root/alpha/beta"))
     (should (equal (imp-path-of-feature 'test:)
                    "/tmp/imp-path-root"))
+    (should (equal (imp-path-of-feature '(:test "alpha/beta" :gamma))
+                   "/tmp/imp-path-root/alpha/beta/gamma"))
     (should (equal (imp-path-of-feature 'alpha/beta)
-                   "alpha/beta"))))
+                   "alpha/beta"))
+    (should (equal (imp-path-of-feature 'unknown:/alpha/../beta)
+                   "unknown/alpha/../beta"))))
 
 (ert-deftest imp-path-test:/migration/current-file-relative-feature ()
-  (let (imp-roots)
+  (let ((imp-roots '((alpha "/tmp/imp-path-root/"))))
     (imp-path-test--with-current-dir "/tmp/imp-path-source/"
+      ;; The directory after ./ may itself be a registered feature name.
       (should (equal (imp-path-of-feature './alpha/beta)
                      "/tmp/imp-path-source/alpha/beta")))))
 

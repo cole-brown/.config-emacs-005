@@ -433,29 +433,22 @@ registration is harmless."
 ;;------------------------------------------------------------------------------
 
 (defun imp-path-of-feature (feature)
-  "Convert FEATURE into a path string.
+  "Return the path for FEATURE.
 
-Path string will be absolute if FEATURE:
-  - has a root in `imp-path-roots'
-  - starts with `./'
-Else path string will be relative."
+Resolve registered features under their directory in `imp-roots' and
+features starting with `./' under `imp-path-current-dir'.  Other features
+produce relative paths."
   (declare (side-effect-free t))
-  (let ((feature (imp-feature-normalize feature)))
-    ;; Does FEATURE have a root path?
-    (if-let* ((path-root (imp-path-root-get feature)))
-        ;; Join feature's root path with the rest of feature.
-        (imp-path path-root
-                  ;; TODO: use `imp-path-join' instead of `mapconcat'?
-                  (mapconcat #'symbol-name (imp-feature-unrooted feature) "/"))
-
-      ;; Is FEATURE rooted "here"?
-      (if (string-prefix-p "./" (symbol-name feature))
-          (imp-path (imp-path-current-dir)
-                    (mapconcat #'identity
-                               (imp-feature-split (imp-feature-rest feature)) "/"))
-
-        ;; No root; make relative path.
-        (imp-path-join (mapconcat #'identity (imp-feature-split feature) "/"))))))
+  (let* ((feature (imp-feature-normalize feature))
+         (name (symbol-name feature))
+         (root (or (imp-path-root-get feature)
+                   (when (string-prefix-p "./" name)
+                     (imp-path-current-dir)))))
+    (if root
+        ;; The first segment selects ROOT.  Join the remaining runtime list
+        ;; into one string for the flat arguments of `imp-path'.
+        (imp-path root (string-join (cdr (imp-feature-split feature)) "/"))
+      (imp-path-join name))))
 ;; (imp-path-of-feature 'imp:/foo/bar)
 ;; (imp-path-of-feature 'imp)
 ;; (imp-path-of-feature './foo/bar)
