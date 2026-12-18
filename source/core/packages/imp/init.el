@@ -26,27 +26,16 @@
 ;; Usage
 ;; ------------------------------------------------------------------------------
 ;;
-;; TODO Load
-;; ------
-;; (imp-load TODO: TODO)
+;; Load a file explicitly.  Register a root to resolve subsequent paths.
+;; (imp-path-root-set 'example "/path/to/example")
+;; (imp example:/tools)
 ;;
-;; Require
-;; ------
-;; (imp-require <symbol/keyword0> ...)
-;;   - If a root is set for <symbol/keyword0>, this can (try to) find the file
-;;     required.
+;; Provide a feature to both imp and Emacs.
+;; (imp-provide example:/tools)
 ;;
-;; Provide
-;; -------
-;; (imp-provide <symbol/keyword0> ...)            ; Provide via imp only.
-;; (imp-provide-with-emacs <symbol/keyword0> ...) ; Provide via imp and Emacs.
-;;
-;; (Optional) Set-Up:
-;; ------
-;; (imp-path-root-set <symbol/keyword0>
-;;                    <path-to-root-dir-absolute>)
-;;   - Setting a root for <symbol/keyword0> allows later `imp-require' calls to
-;;     try to find the file if not already provided.
+;; Check a dependency without loading it.
+;; (imp-feature? 'example:/tools)       ; Return nil if missing.
+;; (imp-feature-assert 'example:/tools) ; Signal an error if missing.
 ;;
 ;;; Code:
 
@@ -68,7 +57,7 @@
 
 
 (defvar imp-roots nil
-  "Alist of require/provide root keywords to a cons of: (root-dir . root-file).
+  "List of (FEATURE DIRECTORY) entries registered by `imp-path-root-set'.
 
 Example:
   `imp' entry is: '(imp \"/path/to/imp/\")")
@@ -87,7 +76,7 @@ to them.
 For example:
   '((:imp
      (provide)
-     (require))
+     (load))
     (:metasyntactic
      (foo (bar (baz (qux (quux (quuux (quuuux (quuuuux))))))
                (thud (grunt))
@@ -111,7 +100,7 @@ For example:
     - is a tree with 3 'roots':
       - :imp
         - provide
-        - require
+        - load
       - :metasyntactic
         - ...
       - :pinky
@@ -175,7 +164,6 @@ For example:
   (imp--init-load "load")
 
   ;; TODO: Do we really need these?
-  (imp--init-load "require")
   (imp--init-load "package")
   (imp--init-load "commands"))
 

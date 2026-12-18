@@ -392,7 +392,7 @@ If EXT is a valid symbol, remove whatever extension that PATH has.
 ;;------------------------------------------------------------------------------
 
 (defun imp-path-root-set (feature dirpath)
-  "Register DIRPATH as the root of FEATURE for future `imp-require' calls.
+  "Register DIRPATH as the root of FEATURE for subsequent `imp' loads.
 
 Check that a new root names an existing directory.  Repeating the same
 registration is harmless."

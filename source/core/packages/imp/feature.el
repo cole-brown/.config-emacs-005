@@ -55,13 +55,8 @@
 
 
 (defun imp-feature-assert (&rest feature)
-  "A \"soft require\"; error if the feature is not already loaded.
-
-Normalize FEATURE:BASE and FEATURE into an imp feature, then check
-if it's loaded or not.
-
-Return normalized feature symbol if loaded.
-Raise an error signal if not found."
+  "Return the normalized FEATURE symbol if already provided by imp or Emacs.
+Signal `imp-error' if missing.  This check never loads a file."
   (let ((normalized (imp-feature-normalize feature)))
     (if (apply #'imp-feature? feature)
         normalized
