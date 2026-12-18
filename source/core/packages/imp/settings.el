@@ -176,13 +176,6 @@ definitions, to understand the main intent of what's happening."
                 :value-type plist))
 
 
-(defcustom imp-output-features-buffer
-  "*imp-features*"
-  "Name of the buffer for `imp-cmd-features-print' to output a pretty-printed tree
-of the features imp has provided."
-  :group 'imp)
-
-
 ;;------------------------------------------------------------------------------
 ;; Timing
 ;;------------------------------------------------------------------------------

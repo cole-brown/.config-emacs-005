@@ -162,10 +162,7 @@ For example:
   (imp--init-load "timing")
   (imp--init-load "provide")
   (imp--init-load "load")
-
-  ;; TODO: Do we really need these?
-  (imp--init-load "package")
-  (imp--init-load "commands"))
+  (imp--init-load "package"))
 
 
 ;;------------------------------------------------------------------------------
