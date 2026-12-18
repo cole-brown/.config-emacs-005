@@ -51,6 +51,21 @@
         (should-not (text-property-not-all (match-beginning 0) (point)
                                            'face 'font-lock-variable-name-face))))))
 
+(ert-deftest imp-package-test:/status-labels ()
+  (imp-package-test--with-tree
+    (imp-timing-mode)
+    (let ((imp--timing-indent 0))
+      (imp--timing-start 'example "example.el"))
+    (eval '(use-package use-package :config (ignore)) t)
+    (font-lock-ensure)
+    (goto-char (point-min))
+    (dolist (label '("loading" "use-package"))
+      (should (search-forward label nil t))
+      (should-not (text-property-not-all (match-beginning 0) (point)
+                                         'face 'font-lock-comment-face)))
+    (should (search-forward "use-package" nil t))
+    (should-not (get-text-property (match-beginning 0) 'face))))
+
 (ert-deftest imp-package-test:/declaration ()
   (imp-package-test--with-tree
     (let ((form (macroexpand-1 '(use-package cl-lib :config (ignore)))))

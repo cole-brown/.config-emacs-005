@@ -722,9 +722,9 @@ don't signal an error if there is no match for SUBEXP in MATCHER."
         ;;------------------------------
         ;; Words and Things
         ;;------------------------------
-        ;; Currently have "loading" and "skip", but use more versions of both in
-        ;; case we normalize/change the tenses...
-        (rx/status/info    (rx-to-string `(or "load" "loading"  "loaded")  :no-group))
+        ;; Match the label only, even in "use-package use-package...".
+        (rx/status/info    (rx (or line-start "─")
+                               (group (or "load" "loading" "loaded" "use-package")) " "))
         (rx/status/warning (rx-to-string `(or "skip" "skipping" "skipped") :no-group))
         (rx/reason/warning (rx-to-string `(and ,imp--timing-reason
                                                (one-or-more any)
@@ -797,7 +797,6 @@ don't signal an error if there is no match for SUBEXP in MATCHER."
     (push (imp--timing-mode-font-lock-keywords-element-create
            (rx "FAILED " (* nonl)) 0 ''error t)
           flk)
-    ;; Apply this after status words so e.g. ./load keeps the path face.
     ;; The punctuation rule above handles the trailing ellipsis last.
     (push (imp--timing-mode-font-lock-keywords-element-create
            (rx (or "loading " "skip: ") "./" (group (+ nonl)))
@@ -805,7 +804,7 @@ don't signal an error if there is no match for SUBEXP in MATCHER."
           flk)
     (push (imp--timing-mode-font-lock-keywords-element-create
            rx/status/info
-           0 ; Match's Group Number from Match Regex
+           1 ; Status label, excluding the tree prefix and space.
            'font-lock-comment-face ; Font Face to Use
            ;; TODO: Lighten up on these guys? I shouldn't need them except for other things (e.g.
            ;; `whitespace-mode') want to layer on top of my mode?
