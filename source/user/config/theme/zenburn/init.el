@@ -83,13 +83,11 @@
 ;; Load Other Zenburn Files
 ;;------------------------------------------------------------------------------
 
-(imp org-mode
-  :path pwd
+(imp user:/config/theme/zenburn/org-mode
   :after org
   :after zenburn-theme)
 
-(imp whitespace
-  :path pwd
+(imp user:/config/theme/zenburn/whitespace
   :after org
   :after zenburn-theme)
 
