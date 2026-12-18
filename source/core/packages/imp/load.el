@@ -145,6 +145,11 @@ Convert:
     ;; Per-Keyword Normalization
     ;;------------------------------
 
+    ;; Reject duplicate paths before evaluating either argument.
+    (when (> (cl-count :path args) 1)
+      (imp--error 'imp-parser-normalize-keywords
+                  "%S accepts only one :path" feature))
+
     ;; Normalize keyword values, coalescing multiple occurrences.
     (setq args (imp-parser-normalize-plist feature-symbol args nil
                                            #'imp-parser-merge-keys))
@@ -468,63 +473,11 @@ next value for the STATE."
 ;; symbol-value: (imp-parser-normalize-path-one-arg 'user :path 'user-emacs-directory)
 ;; unknown: (imp-parser-normalize-path-one-arg 'test :path 'invalid)
 
-;; TODO(path): move to path.el & rename
-(defun imp-parser-normalize-path-args-list (feature keyword args)
-  "Determine what each arg in ARGS lits is, exactly.
-
-ARGS should be the raw args list from func `imp-parser-normalize-keywords'."
-  (if (sequencep args)
-      (seq-map (apply-partially #'imp-parser-normalize-path-one-arg feature keyword)
-               args)
-    (imp--error 'imp-parser-normalize-path-args-list
-                "`%S': `%S' expected a list of args. Got %S: %S"
-                feature keyword (type-of args) args)))
-;; symbol: (imp-parser-normalize-path-args-list 'test :path '(emacs))
-;; string: (imp-parser-normalize-path-args-list 'test :path '("/path/to/foo"))
-;; form:   (imp-parser-normalize-path-args-list 'test :path '((imp-path user-emacs-directory "path/to/imp")))
-;; symbol-value: (imp-parser-normalize-path-args-list 'user :path '(user-emacs-directory))
-;; unknown: (imp-parser-normalize-path-args-list 'test :path '(invalid))
-;; not a list: (imp-parser-normalize-path-args-list 'test :path 'emacs)
-;; (imp-parser-normalize-path-args-list 'user :path '("/foo/bar"))
-;; (imp-parser-normalize-path-args-list 'user :path '("/foo/bar/"))
-;; (imp-parser-normalize-path-args-list 'user :path '("foo/bar"))
-;; (imp-parser-normalize-path-args-list 'user :path '("/foo/bar" "baz/qux/" pwd user-emacs-directory))
-;; (imp-parser-normalize-path-args-list 'user :path '(pwd))
-;; (imp-parser-normalize-path-args-list 'user :path '(foo))
-
-;; TODO(path): move to path.el & rename
-(defun imp-parser-normalize-paths (feature keyword args)
-  "Normalize ARGS (list) to absolute, canonical paths."
-  ;; Normalize args list into list of paths.
-  (let ((paths (imp-parser-normalize-path-args-list feature keyword args)))
-
-    ;; Validate normalization.
-    (when (seq-find (lambda (p) (not (stringp p))) paths)
-      (imp--error 'imp-parser-normalize-paths
-                  "`%S': `%S' couldn't normalize path(s). Got a non-string: %S -> S%"
-                  feature
-                  keyword
-                  args
-                  paths))
-
-    ;; Canonicalize the list of paths.
-    (seq-map (lambda (path) (imp-path path)) paths)))
-;; (imp-parser-normalize-paths :user :path '("/foo/bar"))
-;; (imp-parser-normalize-paths :user :path '("foo/bar"))
-;; (imp-parser-normalize-paths :user :path '("/foo/bar" "baz/qux/"))
-;; (imp-parser-normalize-paths :user :path '(pwd))
-;; (imp-parser-normalize-paths :user :path '(user-emacs-directory))
-;; (imp-parser-normalize-paths :user :path '(foo))
-
 (defun imp-parser-normalize/:path (feature keyword args)
-  "Resolve the first of ARGS or infer the load path from FEATURE."
-  (imp-path-for-load feature (car (imp-parser-normalize-paths feature keyword args))))
-;; (imp-parser-normalize/:path 'user :path '("/foo/bar"))
-;; (imp-parser-normalize/:path 'user :path '("foo/bar"))
-;; (imp-parser-normalize/:path 'user :path '("/foo/bar" "baz/qux"))
-;; (imp-parser-normalize/:path 'user :path '(pwd))
-;; (imp-parser-normalize/:path 'user :path '(user-emacs-directory))
-;; (imp-parser-normalize/:path 'user :path '(foo))
+  "Resolve the single explicit path in ARGS for FEATURE."
+  (let* ((arg (imp-parser-args-only-one keyword args))
+         (path (imp-parser-normalize-path-one-arg feature keyword arg)))
+    (imp-path-for-load feature (imp-path path))))
 
 (defun imp-parser-handler/:path (feature keyword arg rest state)
   "Put `:path' and `:path-load' into state."
@@ -876,7 +829,9 @@ Usage:
 :disabled      Flag. Nothing happens; FEATURE is ignored completely if this keyword
                is present.
 
-:path PATH     Absolute, relative, or rooted path to file.
+:path PATH     Supply exactly one file or base directory.  Omit `:path'
+               to infer the path from a registered root or a `./' feature.
+               Use `imp-path' to combine multiple segments into one path.
                PATH can be:
                  - A path string.
                    - absolute or relative
@@ -893,9 +848,6 @@ Usage:
                    - See func `imp-parser-normalize-path-symbol'
                  - A form/function that evaluates to a path string.
                    - (imp-path user-emacs-directory \"path/to/imp\")
-TODO(path): Do we want this to be the solution for lists?
-                 - A list of the above to join into a path.
-TODO(path): Alternative is a list of paths to try for locating the file.
 
 :root ROOT     Create an imp feature root for ROOT at PATH given in `:path'.
                See var `imp-roots' and func `imp-path-root-set'.

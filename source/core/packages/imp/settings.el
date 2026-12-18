@@ -93,7 +93,7 @@ then the expanded macros do their job silently."
     ;; TODO(stats): uncomment
     ;; (:stats t t)
     (:path
-     (lambda (feature args) (imp-parser-normalize/:path feature :path nil))
+     (lambda (feature _args) (imp-path-for-load feature))
      (lambda (feature args) (not (plist-member args :path))))
     (:error    t   t)
     (:optional nil t))
