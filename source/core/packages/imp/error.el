@@ -27,43 +27,24 @@
 ;; Error
 ;;------------------------------------------------------------------------------
 
+(define-error 'imp-error "Imp error")
+(define-error 'imp-path-error "Imp path error" 'imp-error)
+
+
+(defmacro imp-ignore-errors (&rest body)
+  "Evaluate BODY and return its last value, or nil on an `imp-error'.
+An imp error skips the rest of BODY.  Other errors propagate normally.
+Allow the debugger to run when `debug-on-error' is enabled."
+  (declare (indent 0) (debug t))
+  `(condition-case-unless-debug nil
+       (progn ,@body)
+     (imp-error nil)))
+
+
 (defun imp--error (caller string &rest args)
-  "Output formatted error message to `imp-output-level' `:error' sinks.
-
-CALLER should be one of:
-  - a string or symbol representing the calling function's name
-  - a list of such
-It can be nil, though it is not suggested.
-
-STRING should be a string, which can have formatting info in it (see `format'),
-and will be printed as the debug message.
-
-ARGS should be a list of args for formatting the STRING."
-  (imp--output :error
-               caller
-               string
-               args))
+  "Signal `imp-error' with CALLER, STRING and ARGS formatted by `imp--output'."
+  (imp--output :error caller string args 'imp-error))
 ;; (imp--error "test-func" "True == %s" "False")
-;; (let ((imp-error-function nil)) (imp--error "test-func" "True == %s" "False"))
-;; (let ((imp-error-function #'message)) (imp--error "test-func" "True == %s" "False"))
-
-
-(defun imp--error-if (error? caller string &rest args)
-  "If ERROR? is non-nil, format STRING & ARGS and raise an error signal.
-
-Uses `:error' level settings in `imp-output-level'.
-
-CALLER should be one of:
-  - a string or symbol representing the calling function's name
-  - a list of such
-It can be nil, though it is not suggested.
-
-STRING should be a string, which can have formatting info in it (see `format'),
-and will be printed as the error message.
-
-ARGS should be a list of args for formatting the STRING."
-  (when error?
-    (apply #'imp--error caller string args)))
 
 
 ;;------------------------------------------------------------------------------

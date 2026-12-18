@@ -125,10 +125,10 @@ Must have signature like `format' & `message'"
 ;; (imp--output-sink "Hello there.")
 
 
-(defun imp--output (level caller string args)
+(defun imp--output (level caller string args &optional condition)
   "Output a message (formatted from STRING & ARGS) from CALLER function.
 
-Output to LEVEL's `:sinks' functions.
+Output to LEVEL's `:sink' functions.
 
 LEVEL should be one of the alist keys in `imp--output-prefix'.
 
@@ -143,29 +143,26 @@ STRING should be:
   - A list of strings (which can have formatting info in it (see `format')).
     Will be concatenated.
 
-ARGS should be a list of args for formatting the STRING, or nil."
-  (when (imp--output-level-get level :sink)
-    (let ((sinks (imp--output-level-get level :sink))
-          (prefix (imp--output-prefix level))
-          (caller (imp--output-callers caller)))
+ARGS should be a list of args for formatting the STRING, or nil.
 
-      (unless (listp sinks)
-        (setq sinks (list sinks)))
-
-      ;; Send to each sink.
-      (dolist (sink sinks)
-        ;; Format & send output to the level's output function.
-        (apply sink
-               (concat prefix
-                       caller
-                       (if caller ": " "")
-                       (cond ((stringp string)
-                              string)
-                             ((null string)
-                              nil)
-                             ((listp string)
-                              (apply #'concat string))))
-               args)))))
+If CONDITION is non-nil, signal it at the `error' sink, or after the last
+sink if none signals.  Disabling output does not disable error handling."
+  (let ((sinks (imp--output-level-get level :sink)))
+    (when (or condition sinks)
+      (let* ((caller (imp--output-callers caller))
+             (format-string (concat (imp--output-prefix level)
+                                    caller
+                                    (when caller ": ")
+                                    (if (listp string)
+                                        (apply #'concat string)
+                                      string))))
+        (unless (listp sinks)
+          (setq sinks (list sinks)))
+        ;; Preserve sink order without catching errors from a sink itself.
+        (while (and sinks (not (and condition (eq (car sinks) 'error))))
+          (apply (pop sinks) format-string args))
+        (when condition
+          (signal condition (list (apply #'format format-string args))))))))
 ;; (imp--output :error "me" "Hello there." nil)
 
 

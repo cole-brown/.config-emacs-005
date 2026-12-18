@@ -44,19 +44,9 @@
 ;; Error Handling
 ;;------------------------------------------------------------------------------
 
-(defvar imp-path-error? t
-  "Should imp path functions raise errors?
-
-nil     - raise errors
-non-nil - ignore errors; return nil")
-
-
 (defun imp--path-error (caller string &rest args)
-  "Error function that respects `imp-path-error?'."
-  (apply #'imp--error-if imp-path-error? caller string args))
-
-;; TODO: instead of `imp-path-error?', make a macro that puts FORMS inside
-;; of a `condition-case-unless-debug'? `imp-error-ignore'?
+  "Signal `imp-path-error' with CALLER, STRING and ARGS formatted by `imp--output'."
+  (imp--output :error caller string args 'imp-path-error))
 
 
 ;;------------------------------------------------------------------------------
@@ -87,7 +77,7 @@ Else split on forward slash only."
 ;; (imp-path-split "/path/to/some/where.txt")
 ;; (imp-path-split "C:\\path\\to\\some\\where.txt")
 ;; (imp-path-split :foo)
-;; (let (imp-path-error?) (imp-path-split :foo))
+;; (imp-ignore-errors (imp-path-split :foo))
 
 
 ;;------------------------------------------------------------------------------
@@ -315,23 +305,13 @@ ROOT should be:
 PATH should be an absolute path string."
   (declare (side-effect-free t))
   ;; Both ROOT and PATH must be valid (absolute) paths.
-  (when-let* ((root (imp--path-validate (if (and root (symbolp root))
-                                            (imp-path-of-feature root)
-                                          root)))
-              (path (imp--path-validate path))
-              (root (file-name-as-directory (imp-path root)))
-              (path (imp-path path))
-              ;; Don't like `file-relative-name' as it can return weird things
-              ;; when it goes off looking for actual directories and files...
-              ;; This path library is for theoretical paths.
-              (path-relative (replace-regexp-in-string
-                              ;; Make sure root dir has ending slash.
-                              root ;; Look for root directory path...
-                              ""        ;; Replace with nothing to get a relative path.
-                              path
-                              :fixedcase
-                              :literal)))
-
+  (let* ((root (imp--path-validate (if (and root (symbolp root))
+                                       (imp-path-of-feature root)
+                                     root)))
+         (path (imp--path-validate path))
+         (root (file-name-as-directory (imp-path root)))
+         (path (imp-path path))
+         (path-relative (replace-regexp-in-string root "" path :fixedcase :literal)))
     ;; End up with the same thing? Not a relative path - signal error?
     (if (string= path-relative path)
         (imp--path-error 'imp-path-relative
@@ -354,7 +334,7 @@ PATH should be an absolute path string."
 
 (defun imp-file-current (&optional no-ext)
   "Return the current filename, omitting its last extension if NO-EXT is non-nil."
-  (when-let* ((path (imp-path-current-file)))
+  (let ((path (imp-path-current-file)))
     (if no-ext (file-name-base path) (file-name-nondirectory path))))
 ;; (imp-file-current)
 ;; (imp-file-current t)
@@ -466,8 +446,7 @@ If EXT is a valid symbol, remove whatever extension that PATH has.
 
 (defun imp-path-current-dir ()
   "Return the directory path of the file this is called from."
-  (when-let (path (imp-path-current-file))
-    (directory-file-name (file-name-directory path))))
+  (directory-file-name (file-name-directory (imp-path-current-file))))
 ;; (imp-path-current-dir)
 
 

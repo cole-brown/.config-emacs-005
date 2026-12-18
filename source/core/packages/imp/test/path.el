@@ -59,6 +59,50 @@
 ;; TESTS
 ;;------------------------------------------------------------------------------
 
+(ert-deftest imp-path-test:/errors/ignore-only-imp-errors ()
+  (let ((debug-on-error nil)
+        (calls nil))
+    (should (eq (imp-ignore-errors (push 'first calls) :result) :result))
+    (should-not (imp-ignore-errors
+                  (push 'second calls)
+                  (imp--error 'test "Failed")
+                  (push 'unreachable calls)))
+    (should (equal calls '(second first)))
+    (should-error (imp-ignore-errors (error "Unrelated")) :type 'error :exclude-subtypes t)
+    (should-error (imp-ignore-errors (car 42)) :type 'wrong-type-argument)))
+
+(ert-deftest imp-path-test:/errors/condition-and-formatting ()
+  (let ((err (should-error (imp--error 'test '("Bad " "%s") "input")
+                           :type 'imp-error :exclude-subtypes t)))
+    (should (equal (cadr err) (concat (imp--output-prefix :error) "test: Bad input"))))
+  (let ((err (should-error (imp-path-split :foo) :type 'imp-error)))
+    (should (eq (car err) 'imp-path-error))
+    (should (string-match-p "imp-path-split: .*:foo" (cadr err)))))
+
+(ert-deftest imp-path-test:/errors/output-sinks ()
+  (let ((imp-output-level nil))
+    (should-error (imp-path-split :foo) :type 'imp-path-error))
+  (let* (messages
+         (sink (lambda (fmt &rest args) (push (apply #'format fmt args) messages)))
+         (imp-output-level `((:error :sink (,sink error ,sink)))))
+    (should-error (imp--error 'test "Bad %s" "input") :type 'imp-error)
+    (should (equal messages '("test: Bad input"))))
+  (let* ((debug-on-error nil)
+         (sink (lambda (&rest _) (signal 'file-error '("Sink failed"))))
+         (imp-output-level `((:error :sink (,sink error)))))
+    (should-error (imp-ignore-errors (imp--error 'test "Bad input"))
+                  :type 'file-error)))
+
+(ert-deftest imp-path-test:/errors/respects-debug-on-error ()
+  (let ((debug-on-error t)
+        (debug-ignored-errors nil)
+        (imp-roots nil)
+        (debugger (lambda (_reason err &rest _) (throw 'debugged (car err)))))
+    (should-not (catch 'debugged (imp-path-root-get 'missing :no-error)))
+    (should (eq (catch 'debugged
+                  (imp-ignore-errors (imp-path-split :foo)))
+                'imp-path-error))))
+
 (defun imp-path-test--expansion (joined)
   "Return the expected runtime normalization of JOINED."
   `(abbreviate-file-name
@@ -218,12 +262,12 @@
                  '("path" "to" "some" "where.txt")))
 
   (let ((system-type 'windows-nt))
-    (should (string= (imp-path-split "C:\\path\\to\\some\\where.txt")
-                     '("C:" "path" "to" "some" "where.txt"))))
+    (should (equal (imp-path-split "C:\\path\\to\\some\\where.txt")
+                   '("C:" "path" "to" "some" "where.txt"))))
 
-  (should-error (imp-path-split :foo))
-  (should (eq (let (imp-path-error?) (imp-path-split :foo))
-              nil)))
+  (should-error (imp-path-split :foo) :type 'imp-path-error)
+  (let ((debug-on-error nil))
+    (should-not (imp-ignore-errors (imp-path-split :foo)))))
 
 (ert-deftest imp-path-test:/macro/abbreviates-relative-paths-from-home ()
   (let ((default-directory (expand-file-name "~/")))
@@ -245,12 +289,12 @@
       (should-error (imp-path-relative project outside)))))
 
 (ert-deftest imp-path-test:/relative/validates-before-expanding ()
-  (should-error (imp-path-relative "relative/root" "/tmp/example.el"))
-  (should-error (imp-path-relative "/tmp" "example.el"))
-  (should-error (imp-path-relative "/tmp" :not-a-string))
-  (let (imp-path-error?)
-    (should-not (imp-path-relative "relative/root" "/tmp/example.el"))
-    (should-not (imp-path-relative "/tmp" "example.el"))))
+  (should-error (imp-path-relative "relative/root" "/tmp/example.el") :type 'imp-path-error)
+  (should-error (imp-path-relative "/tmp" "example.el") :type 'imp-path-error)
+  (should-error (imp-path-relative "/tmp" :not-a-string) :type 'imp-path-error)
+  (let ((debug-on-error nil))
+    (should-not (imp-ignore-errors (imp-path-relative "relative/root" "/tmp/example.el")))
+    (should-not (imp-ignore-errors (imp-path-relative "/tmp" "example.el")))))
 
 (ert-deftest imp-path-test:/relative/normalizes-both-paths ()
   (imp-path-test--with-temp-dir root
@@ -271,9 +315,9 @@
           (file (imp-path-test--write-file (expand-file-name "file.el" root)))
           (missing (expand-file-name "missing" root)))
       (dolist (path (list file missing))
-        (should-error (imp-path-root-set 'test path))
-        (let (imp-path-error?)
-          (should-not (imp-path-root-set 'test path)))
+        (should-error (imp-path-root-set 'test path) :type 'imp-path-error)
+        (let ((debug-on-error nil))
+          (should-not (imp-ignore-errors (imp-path-root-set 'test path))))
         (should-not imp-roots)))))
 
 (ert-deftest imp-path-test-parent-handles-files-and-directories ()
