@@ -6499,39 +6499,6 @@ CLOSED: [2026-09-16 Wed 15:42]
 
 
 
-* -- U R HERE --
-<<here>>
-* Win10VM: install nerd font
-* ├CURRENT┤ treemacs?
-:LOGBOOK:
-- State "├CURRENT┤"  from              [2026-06-17 Wed 15:39]
-:END:
-
-https://melpa.org/#/treemacs
-https://melpa.org/#/lsp-treemacs
-
-Pretty sure I have treemacs in =sn004=
-  - Nope. Only had it in =sn003= (aka doom) config
-
-sn003:
-  - [[file:~/ocean/vault/.config/emacs/2023-07-23_sn004/legacy/sn003-doom/config/treemacs.el][config]]
-  - [[file:~/ocean/vault/.config/emacs/2023-07-23_sn004/legacy/sn003-doom/config/keybinds/treemacs.el][keybinds]]
-
-[[file:source/user/config/treemacs.el:::custom][u r here]]
-
-* package: flycheck?
-
-LSP does stuff about it.
-  - [[file:source/user/config/languages/lsp.el]]
-
-I think I had it in sn004.
-  - oh; yes. it is in that file.
-#+begin_quote
-;; TODO(lsp): add flycheck
-#+end_quote
-  - [[file:source/user/config/languages/lsp.el::;; TODO(lsp): add flycheck][here]]
-
-
 * ├DONE───┤ imp path
 CLOSED: [2026-12-17 Thu 18:35]
 :LOGBOOK:
@@ -7150,24 +7117,69 @@ We already have ~imp-provide-from-root~; use that.
 
 codex resume 01a28664-edcb-77f3-b625-6a6da0f18fc3
 
-* ├CURRENT┤ imp: merge branch to main
+* ├DONE───┤ imp: merge branch to main
+CLOSED: [2026-12-17 Thu 21:22]
 :LOGBOOK:
+- State "├DONE───┤"  from "├CURRENT┤"  [2026-12-17 Thu 21:22]
 - State "├CURRENT┤"  from              [2026-12-17 Thu 21:19]
 :END:
 
 I wanna start actually using it.
 
 
-* What do I set $EDITOR to?
+* ├DONE───┤ What do I set $EDITOR to?
+CLOSED: [2026-12-17 Thu 21:45]
+:LOGBOOK:
+- State "├DONE───┤"  from              [2026-12-17 Thu 21:45]
+:END:
 
 Add it to my init?
   - warn w/ line to add to .bashrc if env var not present?
+
+* -- U R HERE --
+<<here>>
+* Win10VM: install nerd font
+* ├CURRENT┤ treemacs?
+:LOGBOOK:
+- State "├CURRENT┤"  from              [2026-06-17 Wed 15:39]
+:END:
+
+https://melpa.org/#/treemacs
+https://melpa.org/#/lsp-treemacs
+
+Pretty sure I have treemacs in =sn004=
+  - Nope. Only had it in =sn003= (aka doom) config
+
+sn003:
+  - [[file:~/ocean/vault/.config/emacs/2023-07-23_sn004/legacy/sn003-doom/config/treemacs.el][config]]
+  - [[file:~/ocean/vault/.config/emacs/2023-07-23_sn004/legacy/sn003-doom/config/keybinds/treemacs.el][keybinds]]
+
+[[file:source/user/config/treemacs.el:::custom][u r here]]
+
+* package: flycheck?
+
+LSP does stuff about it.
+  - [[file:source/user/config/languages/lsp.el]]
+
+I think I had it in sn004.
+  - oh; yes. it is in that file.
+#+begin_quote
+;; TODO(lsp): add flycheck
+#+end_quote
+  - [[file:source/user/config/languages/lsp.el::;; TODO(lsp): add flycheck][here]]
+
+
+* fix C# LSP
+
+see if Intern GPT knows what's wrong
 
 * imp: fix/improve the imp statistics mode
 
 Add more statistics.
 
 Add expand/contract toggles like magit has?
+
+Add number of failures to the total box if failures.
 
 * imp: test everything
 
