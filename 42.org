@@ -7126,10 +7126,42 @@ CLOSED: [2026-12-17 Thu 21:05]
 
 codex resume 01a28664-edcb-77f3-b625-6a6da0f18fc3
 
-* imp: merge branch to main
+* ├DONE───┤ imp: imp-provide-auto or something
+CLOSED: [2026-12-17 Thu 21:18]
+:LOGBOOK:
+- State "├DONE───┤"  from              [2026-12-17 Thu 21:18]
+:END:
+
+`imp-path-relative` is only being used like:
+
+Instead of this all over:
+
+#+begin_example elisp
+(imp-provide user (imp-path-relative 'user (imp-path-sans-extension (imp-path-current-file))))
+#+end_example
+
+Can we make ~imp-provide-auto~ or something for that?
+
+#+begin_example elisp
+(imp-provide-auto user)
+#+end_example
+
+We already have ~imp-provide-from-root~; use that.
+
+codex resume 01a28664-edcb-77f3-b625-6a6da0f18fc3
+
+* ├CURRENT┤ imp: merge branch to main
+:LOGBOOK:
+- State "├CURRENT┤"  from              [2026-12-17 Thu 21:19]
+:END:
 
 I wanna start actually using it.
 
+
+* What do I set $EDITOR to?
+
+Add it to my init?
+  - warn w/ line to add to .bashrc if env var not present?
 
 * imp: fix/improve the imp statistics mode
 
