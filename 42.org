@@ -6532,8 +6532,10 @@ I think I had it in sn004.
   - [[file:source/user/config/languages/lsp.el::;; TODO(lsp): add flycheck][here]]
 
 
-* ├CURRENT┤ imp path
+* ├DONE───┤ imp path
+CLOSED: [2026-12-17 Thu 18:35]
 :LOGBOOK:
+- State "├DONE───┤"  from "├CURRENT┤"  [2026-12-17 Thu 18:35]
 - State "├CURRENT┤"  from              [2025-12-18 Thu 22:49]
 :END:
 
@@ -6575,8 +6577,10 @@ imp-parser-handler/:path
   - Any checks for actual files/dirs should happen here.
   - path sanity checks
 
-** ├HOLDING┤ audit imp/path.el funcs
+** ├DONE───┤ audit imp/path.el funcs
+CLOSED: [2026-12-17 Thu 17:00]
 :LOGBOOK:
+- State "├DONE───┤"  from "├HOLDING┤"  [2026-12-17 Thu 17:00]
 - State "├HOLDING┤"  from              [2025-12-18 Thu 23:54]
 :END:
 
@@ -6732,6 +6736,72 @@ CLOSED: [2026-06-16 Tue 19:01]
 
 feature/imp-ai-tests -> feature/imp
 
+** ├INFO───┤ wtf all does the macros do?
+CLOSED: [2026-06-25 Thu 21:28]
+:LOGBOOK:
+- State "├INFO───┤"  from "├CURRENT┤"  [2026-06-25 Thu 21:28]
+- State "├CURRENT┤"  from              [2026-05-07 Thu 22:25]
+:END:
+
+Start [[file:source/core/packages/imp/load.el::;;;; `:path'][here]] in imp/load.el
+
+for making sense of [[*what do I want?][what do I want?]]
+#+begin_quote
+imp--path-builder-hook
+  - imp--path-h-truename
+  - imp--path-h-abbreviate
+  - +imp--path-h-relative+
+  - ...wtf all does the macros do?
+
+imp--path-build
+  - imp-path-join
+  - run-hooks imp--path-builder-hook
+#+end_quote
+
+imp/load.el path funcs
+  - imp-parser-normalize-path-symbol
+    - special symbols -> special paths
+    - TODO: simplify, move some logic to only be in string version
+  - imp-parser-normalize-path-string
+    - special strings -> special paths
+  - imp-parser-normalize-path-one-arg
+    - imp-parser-normalize-path-symbol
+    - imp-parser-normalize-path-string
+    - eval arg in case of function/value
+  - imp-parser-normalize-path-args-list
+    - seq-map imp-parser-normalize-path-one-arg
+    - Do we want path lists?
+      - Should probably only take a path.
+  - imp-parser-normalize-paths
+    - imp-parser-normalize-path-args-list
+      - validate; error if any nils
+    - seq-map imp-path
+  - imp-parser-normalize-path-feature
+    - imp-path-load-file
+      - This checks for path's existance.
+        - todo: don't check for path's existance
+      - if a load file path, done. else:
+    - imp-feature-split
+    - imp-feature-root
+    - imp-path-root-get
+    - imp-feature-unrooted
+    - This is the _third_ function that deals with "./"!?
+    - imp-path-current-dir
+    - add suffix ".el"?
+    - combine path and feature?
+  - imp-parser-normalize/:path
+    - todo: don't check for path's existance
+    - imp-parser-normalize-paths
+    - imp-feature-split
+    - imp-parser-normalize-path-feature
+    - filename-absolute-p
+  - imp-parser-handler/:path
+    - todo: return unevaluated forms (that will check for path's existance)
+    - imp--mux-path-find
+    - imp-path-load-file
+    - set :path in state
+    - set :path-load in state
+
 ** ├DONE───┤ simplify path funcs
 CLOSED: [2026-12-17 Thu 16:39]
 :LOGBOOK:
@@ -6811,79 +6881,110 @@ CLOSED: [2026-12-17 Thu 16:59]
 - State "├CURRENT┤"  from              [2026-12-17 Thu 16:39]
 :END:
 
+codex resume 01a28664-edcb-77f3-b625-6a6da0f18fc3
+
+** ├DONE───┤ delay path eval until macro eval
+CLOSED: [2026-12-17 Thu 17:56]
+:LOGBOOK:
+- State "├DONE───┤"  from              [2026-12-17 Thu 17:56]
+:END:
+
+return forms with func
+
+** ├DONE───┤ bump imp version
+CLOSED: [2026-12-17 Thu 18:09]
+:LOGBOOK:
+- State "├DONE───┤"  from              [2026-12-17 Thu 18:09]
+:END:
+
+** ├DONE───┤ fix imp to do macro expansion like imp-path/use-package
+CLOSED: [2026-12-17 Thu 18:16]
+:LOGBOOK:
+- State "├DONE───┤"  from "├CURRENT┤"  [2026-12-17 Thu 18:16]
+- State "├CURRENT┤"  from              [2026-12-17 Thu 17:04]
+:END:
 
 codex resume 01a28664-edcb-77f3-b625-6a6da0f18fc3
 
-** fix imp to be macro expansion like imp-path/use-package
-
-
-** ├INFO───┤ wtf all does the macros do?
-CLOSED: [2026-06-25 Thu 21:28]
+*** ├DONE───┤ Fix :path
+CLOSED: [2026-12-17 Thu 17:14]
 :LOGBOOK:
-- State "├INFO───┤"  from "├CURRENT┤"  [2026-06-25 Thu 21:28]
-- State "├CURRENT┤"  from              [2026-05-07 Thu 22:25]
+- State "├DONE───┤"  from              [2026-12-17 Thu 17:14]
 :END:
 
-Start [[file:source/core/packages/imp/load.el::;;;; `:path'][here]] in imp/load.el
+*** ├MOVED──┤ Fix the rest?
+CLOSED: [2026-12-17 Thu 18:16]
+:LOGBOOK:
+- State "├MOVED──┤"  from "├TODO───┤"  [2026-12-17 Thu 18:16]
+:END:
 
-for making sense of [[*what do I want?][what do I want?]]
-#+begin_quote
+moved to [[*fix the other (non-path) handlers to not really do things during macro expansion][fix the other (non-path) handlers to not really do things during macro expansion]]
+
+** ├KILLED─┤ refactor
+CLOSED: [2026-12-17 Thu 18:18]
+:LOGBOOK:
+- State "├KILLED─┤"  from              [2026-12-17 Thu 18:18]
+:END:
+
+make a hook var for imp-path?
+order it somehow?
+
+Turn the parsing funcs into funcs to put into the hook var?
+
+So that path parsing is more straightforward?
+
+
+
+** ├DONE───┤ what do I want?
+CLOSED: [2026-12-17 Thu 18:20]
+:LOGBOOK:
+- State "├DONE───┤"  from              [2026-12-17 Thu 18:20]
+:END:
+
+path.el: consistenty with the errors/no-errors
+  - some var that can be lexically bound?
+  - cl-defun w/ a key for error?
+DONE
+
+No shenanigans with ~default-directory~.
+It shouldn't be used at all in ~path.el~, I think.
+DONE - ~default-directory~ works for relative paths as expected from Emacs.
+
+I want anything that touches the file system to wait until imp macro is eval'd.
+  - so... handler should return a form eg ~`(imp-path-finalize "...")~
+DONE
+
+hook vars & hooks
+  - or handlers?...
+DONE
+
+Be nice if I could just call ~imp-path~?
+  - or maybe I call eg ~imp-path-normalize~ in the normalizer and ~imp-path-finalize~ in the handler?
+    - and ~imp-path~ calls both in one go?
+DONE
+
+ert tests for all the funcs
+
+[[file:source/core/packages/imp/test/path.el::;; todo here][more tests]]
+[[file:source/core/packages/imp/path.el::;; TODO U R HERE][more path func tweaking]]
+
 imp--path-builder-hook
   - imp--path-h-truename
   - imp--path-h-abbreviate
   - +imp--path-h-relative+
   - ...wtf all does the macros do?
+NO
 
 imp--path-build
   - imp-path-join
   - run-hooks imp--path-builder-hook
-#+end_quote
+NO
 
-imp/load.el path funcs
-  - imp-parser-normalize-path-symbol
-    - special symbols -> special paths
-    - TODO: simplify, move some logic to only be in string version
-  - imp-parser-normalize-path-string
-    - special strings -> special paths
-  - imp-parser-normalize-path-one-arg
-    - imp-parser-normalize-path-symbol
-    - imp-parser-normalize-path-string
-    - eval arg in case of function/value
-  - imp-parser-normalize-path-args-list
-    - seq-map imp-parser-normalize-path-one-arg
-    - Do we want path lists?
-      - Should probably only take a path.
-  - imp-parser-normalize-paths
-    - imp-parser-normalize-path-args-list
-      - validate; error if any nils
-    - seq-map imp-path
-  - imp-parser-normalize-path-feature
-    - imp-path-load-file
-      - This checks for path's existance.
-        - todo: don't check for path's existance
-      - if a load file path, done. else:
-    - imp-feature-split
-    - imp-feature-root
-    - imp-path-root-get
-    - imp-feature-unrooted
-    - This is the _third_ function that deals with "./"!?
-    - imp-path-current-dir
-    - add suffix ".el"?
-    - combine path and feature?
-  - imp-parser-normalize/:path
-    - todo: don't check for path's existance
-    - imp-parser-normalize-paths
-    - imp-feature-split
-    - imp-parser-normalize-path-feature
-    - filename-absolute-p
-  - imp-parser-handler/:path
-    - todo: return unevaluated forms (that will check for path's existance)
-    - imp--mux-path-find
-    - imp-path-load-file
-    - set :path in state
-    - set :path-load in state
-
-** imp paths
+** ├INFO───┤ imp paths
+CLOSED: [2026-12-17 Thu 18:31]
+:LOGBOOK:
+- State "├INFO───┤"  from "├TODO───┤"  [2026-12-17 Thu 18:31]
+:END:
 
 Simple
   - String? No special processing.
@@ -6946,69 +7047,98 @@ Have settings for some stuff?
   - imp-path-require-file-ext == No adding ".el"/".elc"
   - imp-path-load-exts : for excluding ".elc" or whatever from consideration
 
-** what do I want?
+** ├KILLED─┤ git
+CLOSED: [2026-12-17 Thu 18:35]
+:LOGBOOK:
+- State "├KILLED─┤"  from "├CURRENT┤"  [2026-12-17 Thu 18:35]
+- State "├CURRENT┤"  from              [2026-12-17 Thu 18:31]
+:END:
 
-path.el: consistenty with the errors/no-errors
-  - some var that can be lexically bound?
-  - cl-defun w/ a key for error?
+add something for git paths like ~repo:/path~?
 
-No shenanigans with ~default-directory~.
-It shouldn't be used at all in ~path.el~, I think.
+Meh... The repos git knows are for maintenance?
 
-I want anything that touches the file system to wait until imp macro is eval'd.
-  - so... handler should return a form eg ~`(imp-path-finalize "...")~
+What does the intern think?
+  - meh. Leave it alone until/unless I need it.
 
-hook vars & hooks
-  - or handlers?...
+* ├DONE───┤ more imp simplification
+CLOSED: [2026-12-17 Thu 21:05]
+:LOGBOOK:
+- State "├DONE───┤"  from "├CURRENT┤"  [2026-12-17 Thu 21:05]
+- State "├CURRENT┤"  from              [2026-12-17 Thu 18:16]
+:END:
 
-Be nice if I could just call ~imp-path~?
-  - or maybe I call eg ~imp-path-normalize~ in the normalizer and ~imp-path-finalize~ in the handler?
-    - and ~imp-path~ calls both in one go?
-
-ert tests for all the funcs
-
-╔════════╦════════════╦══════════════════════════════════════════════════════════════════════════════════════════════════════════╗
-╠══TODO══╣            ║                                                                                                          ║
-╠══TODO══╬══tomorrow══╣                                            ¡¡¡YOU ARE HERE!!!                                            ║
-╠══TODO══╣            ║                                                                                                          ║
-╚════════╩════════════╩══════════════════════════════════════════════════════════════════════════════════════════════════════════╝
-[[file:source/core/packages/imp/test/path.el::;; todo here][more tests]]
-[[file:source/core/packages/imp/path.el::;; TODO U R HERE][more path func tweaking]]
-
-imp--path-builder-hook
-  - imp--path-h-truename
-  - imp--path-h-abbreviate
-  - +imp--path-h-relative+
-  - ...wtf all does the macros do?
-
-imp--path-build
-  - imp-path-join
-  - run-hooks imp--path-builder-hook
-
-** delay path eval until macro eval
-
-return forms with func
-
-** refactor
-
-make a hook var for imp-path?
-order it somehow?
-
-Turn the parsing funcs into funcs to put into the hook var?
-
-So that path parsing is more straightforward?
-
-
-
-** mux
+** ├DONE───┤ mux
+CLOSED: [2026-12-17 Thu 18:17]
+:LOGBOOK:
+- State "├DONE───┤"  from              [2026-12-17 Thu 18:17]
+:END:
 
 make `:mux` just add another func to the path hook
 
-** git
 
-add something for git paths like ~repo:/path~
+We made mux not do anything until evalation.
+codex resume 01a28664-edcb-77f3-b625-6a6da0f18fc3
 
-** bump imp version
+** ├DONE───┤ fix the other (non-path) handlers to not really do things during macro expansion
+CLOSED: [2026-12-17 Thu 18:35]
+:LOGBOOK:
+- State "├DONE───┤"  from "├CURRENT┤"  [2026-12-17 Thu 18:35]
+- State "├CURRENT┤"  from              [2026-12-17 Thu 18:16]
+:END:
+
+codex resume 01a28664-edcb-77f3-b625-6a6da0f18fc3
+
+
+** ├DONE───┤ Should we even have `imp-require`?
+CLOSED: [2026-12-17 Thu 18:46]
+:LOGBOOK:
+- State "├DONE───┤"  from "├CURRENT┤"  [2026-12-17 Thu 18:46]
+- State "├CURRENT┤"  from              [2026-12-17 Thu 18:42]
+:END:
+
+codex resume 01a28664-edcb-77f3-b625-6a6da0f18fc3
+
+
+** ├DONE───┤ do we need `package.el`?
+CLOSED: [2026-12-17 Thu 20:54]
+:LOGBOOK:
+- State "├DONE───┤"  from "├TODO───┤"  [2026-12-17 Thu 20:54]
+:END:
+
+yes
+
+** ├DONE───┤ fix the use-package integration
+CLOSED: [2026-12-17 Thu 21:00]
+:LOGBOOK:
+- State "├DONE───┤"  from "├CURRENT┤"  [2026-12-17 Thu 21:00]
+- State "├CURRENT┤"  from              [2026-12-17 Thu 20:54]
+:END:
+
+codex resume 01a28664-edcb-77f3-b625-6a6da0f18fc3
+
+** ├DONE───┤ do we need `commands.el`?
+CLOSED: [2026-12-17 Thu 21:05]
+:LOGBOOK:
+- State "├DONE───┤"  from "├CURRENT┤"  [2026-12-17 Thu 21:05]
+- State "├CURRENT┤"  from              [2026-12-17 Thu 21:02]
+:END:
+
+codex resume 01a28664-edcb-77f3-b625-6a6da0f18fc3
+
+* imp: merge branch to main
+
+I wanna start actually using it.
+
+
+* imp: fix/improve the imp statistics mode
+
+Add more statistics.
+
+Add expand/contract toggles like magit has?
+
+* imp: test everything
+
 
 * LSP(Rust): tweaks
 
