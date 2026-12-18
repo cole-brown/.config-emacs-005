@@ -232,8 +232,7 @@ next value for the STATE."
   (let* ((funcname 'imp-parser-load)
          ;; Handle STATE: `:path'
          (path (plist-get state :path))
-         (path-load (plist-get state :path-load))
-         (feature-root (imp-feature-root feature)))
+         (path-load (plist-get state :path-load)))
 
     ;; We really should have a `path' of some sorts now.
     ;; NOTE: We may not have a `path-load' if eg file does not exist.
@@ -355,149 +354,45 @@ next value for the STATE."
 ;;;; `:path'
 ;;------------------------------
 
-;; TODO(path): move to path.el & rename
-(defun imp-parser-normalize-path-symbol (feature keyword arg)
-  "Convert a path symbol (eg `relative') into a path string."
-  (when (symbolp arg)
-    (cond
-     ;; Symbol Itself (Placeholder Symbols)
-     ;;------------------------------------
-
-     ;; path == working directory
-     ;; NOTE: Careful with `pwd'; it's already a function.
-     ((memq arg '(pwd cwd current-dir current-directory working-dir working-directory))
-      (imp-path-current-dir))
-
-     ;; path == rooted @ FEATURE
-     ((memq arg '(feature root feature-root from-feature relative-to-feature))
-      (or (imp-path-root-get feature)
-          (imp--error 'imp-parser-normalize-path-symbol
-                      "%S %S requires a registered root for %S"
-                      keyword arg feature)))
-
-     ;; path == user emacs root
-     ((memq arg '(emacs .emacs .emacs.d))
-      user-emacs-directory)
-
-     ;; path starts with ":/" or "./"
-     ((or (string-prefix-p ":/" (symbol-name arg))
-          (string-prefix-p "./" (symbol-name arg)))
-      ;; redirect to the func that already knows how to deal with it.
-      (imp-parser-normalize-path-string feature keyword (symbol-name arg)))
-
-     ;; Symbol Value (ya know... a variable)
-     ;;-------------------------------------
-     ;; Don't use `bound-and-true-p'.
-     ((when-let ((value (and (boundp arg) arg)))
-        (when (stringp value)
-          value)))
-
-     ;; Unknown; Do Not Error
-     ;;----------------------
-     ;; path is not anything we know about.
-     ;; Let someone else deal with whatever it is.
-     (t nil))))
-;; (imp-parser-normalize-path-symbol :user :path 'pwd)
-;; (imp-parser-normalize-path-symbol :user :path 'user-emacs-directory)
-;; (imp-parser-normalize-path-symbol :user :path 'foo)
-
-;; TODO(path): move to path.el & rename
-(defun imp-parser-normalize-path-string (feature keyword arg)
-  "Convert path prefixes ('./', ':/') in the path arg string."
-  (when (stringp arg)
-    (cond
-     ;; path == pwd
-     ((string-prefix-p "./" arg)
-      (imp-path (imp-path-current-dir)
-                (string-remove-prefix "./" arg)))
-
-     ;; path == rooted @ FEATURE
-     ((string-prefix-p ":/" arg)
-      (if-let* ((root (imp-path-root-get feature)))
-          (imp-path root (string-remove-prefix ":/" arg))
-        (imp--error 'imp-parser-normalize-path-string
-                    "`%S' has no root; `%S' doesn't know what to do with %S in %S"
-                    feature
-                    keyword
-                    ":/"
-                    arg)))
-
-     ;; TODO?: look for "FEATURE-ROOT:/..."
-     ;; TODO?: get root of FEATURE
-
-     ;; otherwise, leave path string as-is
-     (t arg))))
-;; (imp-parser-normalize-path-string :user :path "/foo/bar")
-;; (imp-parser-normalize-path-string :user :path "./foo/bar")
-;; (imp-parser-normalize-path-string 'foo/bar/init :path ":/bar/")
-
-;; TODO(path): move to path.el & rename
-(defun imp-parser-normalize-path-one-arg (feature keyword arg &optional no-recurse)
-  ;; Don't handle lists of things. That is handled above us.
-  (cond
-   ;; Simple/Base Cases:
-   ;;-------------------
-   ;; A known shortcut symbol. example: `.emacs', `pwd', etc
-   ((imp-parser-normalize-path-symbol feature keyword arg))
-
-   ;; A string with optional prefix. example: "./", ":/"
-   ((imp-parser-normalize-path-string feature keyword arg))
-
-   ;; Recursive Cases:
-   ;;----------------------------
-   (no-recurse
-    (imp--error 'imp-parser-normalize-path-one-arg
-                "`%S': `%S' doesn't know what to do %S: %S"
-                feature keyword (type-of arg) arg))
-
-   ;; A func or form? example: (imp-path user-emacs-directory "path/to/imp")
-   ((condition-case _
-        (let ((arg-eval (eval arg)))
-          ;; Require that the eval'd whatever returns a string.
-          (when (stringp arg-eval)
-            (imp-parser-normalize-path-one-arg feature
-                                               keyword
-                                               arg-eval
-                                               :no-recurse)))
-      (error nil)))
-
-   ;; Unknown/Error Case:
-   ;;----------------------------
-   (t
-    (imp--error 'imp-parser-normalize-path-one-arg
-                "`%S': `%S' cannot parse %S: %S"
-                feature keyword (type-of arg) arg))))
-;; symbol: (imp-parser-normalize-path-one-arg 'test :path 'emacs)
-;; string: (imp-parser-normalize-path-one-arg 'test :path "/path/to/foo")
-;; form:   (imp-parser-normalize-path-one-arg 'test :path '(imp-path user-emacs-directory "path/to/imp"))
-;; symbol-value: (imp-parser-normalize-path-one-arg 'user :path 'user-emacs-directory)
-;; unknown: (imp-parser-normalize-path-one-arg 'test :path 'invalid)
-
 (defun imp-parser-normalize/:path (feature keyword args)
-  "Resolve the single explicit path in ARGS for FEATURE."
+  "Resolve the single explicit path in ARGS for FEATURE.
+Recognize directory shortcuts before looking up variables.  Evaluate a
+Lisp form once during normalization and require a string result."
   (let* ((arg (imp-parser-args-only-one keyword args))
-         (path (imp-parser-normalize-path-one-arg feature keyword arg)))
-    (imp-path-for-load feature (imp-path path))))
+         (path
+          (cond
+           ((stringp arg) arg)
+           ((memq arg '(pwd cwd current-dir current-directory working-dir working-directory))
+            "./")
+           ((memq arg '(feature root feature-root from-feature relative-to-feature))
+            ":/")
+           ((memq arg '(emacs .emacs .emacs.d)) user-emacs-directory)
+           ((symbolp arg)
+            (let ((name (symbol-name arg)))
+              (if (or (string-prefix-p "./" name) (string-prefix-p ":/" name))
+                  name
+                (and (boundp arg) (symbol-value arg)))))
+           ;; A list of path strings is not a function call.
+           ((and (consp arg) (or (symbolp (car arg)) (functionp (car arg))))
+            (eval arg)))))
+    (unless (stringp path)
+      (imp--error 'imp-parser-normalize/:path
+                  "%S expects one path string for %S, got %S" keyword feature arg))
+    (imp-path-for-load feature path)))
+
 
 (defun imp-parser-handler/:path (feature keyword arg rest state)
-  "Put `:path' and `:path-load' into state."
-  ;; `:multiplex' path handling
-  (when (eq 'hash (plist-get state :multiplex))
-    (setq arg (imp--mux-path-find arg)))
-
-  (setq state (imp-parser-plist-maybe-put state keyword arg))
-  (message "HANDLED PATH: %S" arg)
-
-  (if-let ((path-load (imp-path-load-file arg)))
-      (setq state (imp-parser-plist-maybe-put state :path-load path-load))
-    (imp--error 'imp-parser-handler/:path
-                '("Cannot find a load path from path. "
-                  "Is path pointing to a file (with or without ext)? "
-                  "path: %S")
-                arg))
-
-  ;; TODO(stats): Add path & load-path to stats?
-  (imp-parser-process-keywords feature rest state))
+  "Resolve multiplexing and record the path and located file in STATE."
+  (let* ((path (if (eq 'hash (plist-get state :multiplex))
+                   (imp--mux-path-find arg)
+                 arg))
+         (file (imp-path-load-file path)))
+    (unless file
+      (imp--error 'imp-parser-handler/:path
+                  "Cannot locate a file for %S at %S" feature arg))
+    (setq state (imp-parser-plist-maybe-put state keyword path))
+    (setq state (imp-parser-plist-maybe-put state :path-load file))
+    (imp-parser-process-keywords feature rest state)))
 
 ;;------------------------------
 ;;;; `:root'
@@ -832,22 +727,16 @@ Usage:
 :path PATH     Supply exactly one file or base directory.  Omit `:path'
                to infer the path from a registered root or a `./' feature.
                Use `imp-path' to combine multiple segments into one path.
-               PATH can be:
-                 - A path string.
-                   - absolute or relative
-                   - prefixes:
-                     - \"./\" - relative to `imp-path-current-dir'
-                     - \":/\" - relative to FEATURE's root
-                 - A symbol whose value is a path string.
-                   - example: `user-emacs-directory'
-                 - A symbol whose name is known.
-                   - examples:
-                     - `pwd' - `imp-path-current-dir'
-                     - `.emacs' - `user-emacs-directory'
-                     - `root' - `imp-feature-root'
-                   - See func `imp-parser-normalize-path-symbol'
-                 - A form/function that evaluates to a path string.
-                   - (imp-path user-emacs-directory \"path/to/imp\")
+               PATH may be a string, a variable, or a form that evaluates
+               to a string during normalization.  Plain relative paths use
+               `default-directory'.  The following shortcuts are available.
+
+                 - \"./\" or `pwd' uses the current file's directory.
+                 - \":/\" or `root' uses FEATURE's registered root.
+                 - `.emacs' uses `user-emacs-directory'.
+
+               A base directory gets FEATURE's segments appended.  A .el
+               filename or an existing loadable file is used as supplied.
 
 :root ROOT     Create an imp feature root for ROOT at PATH given in `:path'.
                See var `imp-roots' and func `imp-path-root-set'.

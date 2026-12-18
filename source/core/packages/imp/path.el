@@ -455,24 +455,37 @@ produce relative paths."
 ;; (imp-path-of-feature 'foo/bar)
 
 
+(defun imp--path-expand-load-name (feature path)
+  "Expand PATH relative to its prefix or `default-directory'.
+Resolve ./ from the current file and :/ from FEATURE's registered root."
+  (cond ((string-prefix-p "./" path)
+         (imp-path (imp-path-current-dir) (string-remove-prefix "./" path)))
+        ((string-prefix-p ":/" path)
+         (if-let* ((root (imp-path-root-get feature)))
+             (imp-path root (string-remove-prefix ":/" path))
+           (imp--path-error 'imp--path-expand-load-name
+                            "Path %S requires a registered root for %S" path feature)))
+        (t (imp-path path))))
+
+
 (defun imp-path-for-load (feature &optional path)
   "Return an absolute path for loading FEATURE.
 
 Without PATH, infer the path from a registered root or a `./' feature.
-An explicit absolute PATH names either the file or a base directory.
-Keep a .el filename or a path that `imp-path-load-file' locates on disk.
-Otherwise append all of FEATURE's segments to the directory."
-  (cond ((null path)
-         (let ((inferred (imp-path-of-feature feature)))
-           (unless (file-name-absolute-p inferred)
-             (imp--path-error 'imp-path-for-load
-                              "Cannot infer a path for %S. Specify :path or register a root."
-                              feature))
-           inferred))
-        ((or (string-suffix-p ".el" path) (imp-path-load-file path))
-         path)
-        (t
-         (imp-path path (string-join (imp-feature-split feature) "/")))))
+Expand an explicit PATH with `imp--path-expand-load-name'.  Keep a .el
+filename or a path that `imp-path-load-file' locates on disk.  Otherwise
+append all of FEATURE's segments to the directory."
+  (if path
+      (let ((expanded (imp--path-expand-load-name feature path)))
+        (if (or (string-suffix-p ".el" expanded) (imp-path-load-file expanded))
+            expanded
+          (imp-path expanded (string-join (imp-feature-split feature) "/"))))
+    (let ((inferred (imp-path-of-feature feature)))
+      (unless (file-name-absolute-p inferred)
+        (imp--path-error 'imp-path-for-load
+                         "Cannot infer a path for %S. Specify :path or register a root."
+                         feature))
+      inferred)))
 
 
 (defun imp-path-relative (root path)
