@@ -98,7 +98,7 @@
         (debug-ignored-errors nil)
         (imp-roots nil)
         (debugger (lambda (_reason err &rest _) (throw 'debugged (car err)))))
-    (should-not (catch 'debugged (imp-path-root-get 'missing :no-error)))
+    (should-not (catch 'debugged (imp-path-root-get 'missing)))
     (should (eq (catch 'debugged
                   (imp-ignore-errors (imp-path-split :foo)))
                 'imp-path-error))))
@@ -410,8 +410,7 @@
         (should-error (imp-path-root-set feature (expand-file-name "other" root)))
         (should (equal (imp-path-root-delete feature) nil))
         (should-not imp-roots)
-        (should-error (imp-path-root-get feature))
-        (should-not (imp-path-root-get feature :no-error))))))
+        (should-not (imp-path-root-get feature))))))
 
 (provide 'imp-path-test)
 

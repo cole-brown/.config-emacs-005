@@ -45,6 +45,16 @@
   (should (equal (imp-parser-normalize-path-string 'test :path "alpha/beta/")
                  "alpha/beta/")))
 
+(ert-deftest imp-path-test:/migration/parser-requires-explicit-root ()
+  (let ((imp-roots '((test "/tmp/imp-path-root/"))))
+    (should (equal (imp-parser-normalize-path-symbol 'test:/alpha :path 'root)
+                   "/tmp/imp-path-root"))
+    (should-not (imp-path-root-get 'unknown:/alpha))
+    (should-error (imp-parser-normalize-path-symbol 'unknown :path 'root)
+                  :type 'imp-error)
+    (should-error (imp-parser-normalize-path-string 'unknown :path ":/alpha")
+                  :type 'imp-error)))
+
 (ert-deftest imp-path-test:/migration/parser-appends-feature-segments ()
   (let ((imp-roots '((test "/tmp/imp-path-root/"))))
     (cl-letf (((symbol-function 'message) #'ignore))

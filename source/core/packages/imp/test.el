@@ -246,7 +246,7 @@ Returns a plist:
     ;;---
     ;; Prefer provided path, then look for the root, then use `path:current-dir'.
     (let ((path (or in:path
-                    (imp--path-root-dir (nth 0 out:feature/post) :no-error)
+                    (and out:feature/post (imp-path-root-get (car out:feature/post)))
                     path:current-dir)))
       (unless (stringp path)
         (imp--error caller

@@ -365,14 +365,10 @@ next value for the STATE."
 
      ;; path == rooted @ FEATURE
      ((memq arg '(feature root feature-root from-feature relative-to-feature))
-      (if (imp-path-root-get feature :no-error)
-          (imp-path-root-get feature :no-error)
-        (imp--error funcname
-                    '("`%s' wants to be feature root of `%s'. "
-                      "Cannot find feature root for: '%s'")
-                    keyword
-                    feature
-                    arg)))
+      (or (imp-path-root-get feature)
+          (imp--error 'imp-parser-normalize-path-symbol
+                      "%S %S requires a registered root for %S"
+                      keyword arg feature)))
 
      ;; path == user emacs root
      ((memq arg '(emacs .emacs .emacs.d))
@@ -412,7 +408,7 @@ next value for the STATE."
 
      ;; path == rooted @ FEATURE
      ((string-prefix-p ":/" arg)
-      (if-let ((root (imp-path-root-get feature :no-error)))
+      (if-let* ((root (imp-path-root-get feature)))
           (imp-path root (string-remove-prefix ":/" arg))
         (imp--error 'imp-parser-normalize-path-string
                     "`%S' has no root; `%S' doesn't know what to do with %S in %S"
@@ -540,8 +536,7 @@ what to say to end user."
         ;; If we can't get one, we'll have to error.
         (cond
          ;; Do we know about this feature's root path?
-         ((imp-feature-root feature)
-          (setq path (imp-path-root-get (imp-feature-root feature)))
+         ((setq path (imp-path-root-get feature))
           (setq append-to-path (imp-feature-unrooted feature)))
 
          ;; Does it start with a "./"?

@@ -398,7 +398,7 @@ Check that a new root names an existing directory.  Repeating the same
 registration is harmless."
   (let* ((base (imp-feature-first feature))
          (root (imp-path dirpath))
-         (existing (imp-path-root-get base :no-error)))
+         (existing (imp-path-root-get base)))
     (cond (existing
            (unless (string= existing root)
              (imp--path-error 'imp-path-root-set
@@ -412,17 +412,13 @@ registration is harmless."
 ;; (imp-path-root-set 'imp (imp-path-current-dir))
 
 
-(defun imp-path-root-get (feature &optional no-error?)
-  "Return the registered root directory for FEATURE.
-If NO-ERROR? is non-nil, return nil for an unknown root."
-  (if-let* ((dir (car (imp--alist-get-value (imp-feature-first feature) imp-roots))))
-      (imp-path dir)
-    (unless no-error?
-      (imp--path-error 'imp-path-root-get "Feature has no root: %S" feature))))
+(defun imp-path-root-get (feature)
+  "Return the registered root directory for FEATURE, or nil if unregistered."
+  (when-let* ((base (imp-feature-first feature))
+              (dir (car (imp--alist-get-value base imp-roots))))
+    (imp-path dir)))
 ;; (imp-path-root-get 'imp)
-;; (imp-path-root-get 'imp 'no-error)
 ;; (imp-path-root-get 'dne)
-;; (imp-path-root-get 'dne t)
 
 
 (defun imp-path-root-delete (feature)
@@ -446,8 +442,7 @@ Else path string will be relative."
   (declare (side-effect-free t))
   (let ((feature (imp-feature-normalize feature)))
     ;; Does FEATURE have a root path?
-    (if-let* ((feature-root (imp-feature-root feature))
-              (path-root (imp-path-root-get feature-root)))
+    (if-let* ((path-root (imp-path-root-get feature)))
         ;; Join feature's root path with the rest of feature.
         (imp-path path-root
                   ;; TODO: use `imp-path-join' instead of `mapconcat'?
@@ -509,7 +504,7 @@ PATH should be an absolute path string."
 ;; Set `imp' root idempotently.
 ;;   - Might as well automatically fill ourself in.
 ;;     - dogfood, etc.
-(unless (imp-path-root-get 'imp :no-error)
+(unless (imp-path-root-get 'imp)
   (imp-path-root-set 'imp (imp-path-current-dir)))
 
 
