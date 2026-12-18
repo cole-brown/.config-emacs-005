@@ -113,18 +113,6 @@ If ALLOW-EMPTY is non-nil, it's OK for ARGS to be an empty list."
                 (type-of args)
                 args)))
 
-(defun imp-parser-memoize (func arg)
-  "Ensure the macro-expansion of FUNC applied to ARG evaluates ARG
-no more than once."
-  (let ((loaded (cl-gentemp "imp-parser--loaded"))
-        (result (cl-gentemp "imp-parser--result"))
-        (next   (cl-gentemp "imp-parser--next")))
-    `((defvar ,loaded nil)
-      (defvar ,result nil)
-      (defvar ,next #'(lambda () (if ,loaded ,result
-                                   (setq ,loaded t ,result ,arg))))
-      ,@(funcall func `((funcall ,next))))))
-
 (defsubst imp-parser-normalize-value (_keyword arg)
   "Preserve ARG's lexical scope and call literal functions at runtime."
   (if (and (not (symbolp arg)) (functionp arg))
@@ -189,7 +177,8 @@ no more than once."
   (cond
    ((imp-parser-non-nil-symbolp args)
     args)
-   ((and (listp args) (listp (cdr args)))
+   ((and (consp args) (proper-list-p args)
+         (or (cdr args) (not (memq (car args) '(:or :any :and :all)))))
     (mapcar #'(lambda (x) (imp-parser-normalize-recursive-symbols keyword x))
             args))
    (t

@@ -462,58 +462,39 @@ and forms retain the caller's lexical scope and are evaluated at load time."
 ;;;; `:after'
 ;;------------------------------
 
-(defun imp-parser-normalize/:after (feature keyword args)
-  (setq args (imp-parser-normalize-recursive-symlist feature keyword args))
-  (if (consp args)
-      args
-    (list args)))
+(defalias 'imp-parser-normalize/:after 'imp-parser-normalize-recursive-symlist)
 
-(defun imp-parser-after-count-uses (features*)
-  "Count the number of time the body would appear in the result."
-  (cond ((imp-parser-non-nil-symbolp features*)
-         1)
-        ((and (consp features*)
-              (memq (car features*) '(:or :any)))
-         (let ((num 0))
-           (cl-dolist (next (cdr features*))
-             (setq num (+ num (imp-parser-after-count-uses next))))
-           num))
-        ((and (consp features*)
-              (memq (car features*) '(:and :all)))
-         (apply #'max (mapcar #'imp-parser-after-count-uses
-                              (cdr features*))))
-        ((listp features*)
-         (imp-parser-after-count-uses (cons :all features*)))))
+(defun imp--after-once (action)
+  "Return a closure that runs ACTION once and remembers even a nil result."
+  (let (done result)
+    (lambda ()
+      (unless done
+        (setq done t result (funcall action)))
+      result)))
 
-(defun imp-parser-require-after-load (features* body)
-  "Generate `eval-after-load' statements to represents FEATURES*.
-FEATURES* is a list containing keywords `:and' and `:all', where
-no keyword implies `:all'."
+(defun imp--after (deps action)
+  "Run ACTION after DEPS load.  A plain list means `:all'."
   (cond
-   ((imp-parser-non-nil-symbolp features*)
-    `((eval-after-load ',features* (lambda () ,@body))))
-   ((and (consp features*)
-         (memq (car features*) '(:or :any)))
-    (cl-mapcan #'(lambda (x) (imp-parser-require-after-load x body))
-               (cdr features*)))
-   ((and (consp features*)
-         (memq (car features*) '(:and :all)))
-    (cl-dolist (next (cdr features*))
-      (setq body (imp-parser-require-after-load next body)))
-    body)
-   ((listp features*)
-    (imp-parser-require-after-load (cons :all features*) body))))
+   ((symbolp deps)
+    (eval-after-load deps action))
+   ((memq (car deps) '(:or :any))
+    (dolist (dep (cdr deps))
+      (imp--after dep action)))
+   (t
+    (let ((all (if (memq (car deps) '(:and :all)) (cdr deps) deps)))
+      ;; As with nested `eval-after-load' forms, the last dependency is outermost.
+      (while (cdr all)
+        (let ((dep (pop all))
+              (next action))
+          (setq action (lambda () (imp--after dep next)))))
+      (imp--after (car all) action)))))
 
-(defun imp-parser-handler/:after (feature keyword arg rest state)
-  (let ((body (imp-parser-process-keywords feature rest state))
-        (uses (imp-parser-after-count-uses arg)))
-    (if (or (null uses) (null body))
-        body
-      (if (<= uses 1)
-          (imp-parser-require-after-load arg body)
-        (imp-parser-memoize
-         (apply-partially #'imp-parser-require-after-load arg)
-         (macroexp-progn body))))))
+(defun imp-parser-handler/:after (feature _keyword arg rest state)
+  (let ((action `(lambda () ,@(imp-parser-process-keywords feature rest state))))
+    ;; Share the final action across all branches, including nested alternatives.
+    (when (and (consp arg) (seq-intersection (flatten-tree arg) '(:or :any)))
+      (setq action `(imp--after-once ,action)))
+    `((imp--after ',arg ,action))))
 
 
 ;;------------------------------
@@ -663,7 +644,8 @@ Usage:
 :after AFTER   Delay the effect of the imp declaration until after the
                named features have loaded. Before they have been loaded, no
                other keyword has any effect at all, and once they have been
-               loaded it is as if `:after' was not specified."
+               loaded it is as if `:after' was not specified.  Alternatives
+               (`:any' or `:or') run the body once per invocation."
   (declare (indent defun))
   (unless (memq :disabled args)
     (let* ((name (imp-parser-normalize-feature feature))
