@@ -98,6 +98,10 @@ Example: '(imp example feature)")
   "Sum of all timings at indent 0 level.")
 
 
+(defvar imp--timing-finalized? nil
+  "Non-nil once the current timing summary has been printed.")
+
+
 ;;------------------------------------------------------------------------------
 ;; Custom Variables
 ;;------------------------------------------------------------------------------
@@ -450,8 +454,8 @@ does nothing instead."
     ;; Tail buffer if desired.
     (imp--timing-buffer-tail)
 
-    ;; Show buffer if desired.
-    (when imp-timing-buffer-show-auto?
+    ;; Keep logging deferred loads without taking over the user's window.
+    (when (and imp-timing-buffer-show-auto? (not imp--timing-finalized?))
       ;; Don't want to end up with multiple windows after start up, so be a good
       ;; steward and just use the same window as whatever's already here.
       (let ((display-buffer-alist (list (list name
@@ -558,13 +562,10 @@ Return result of evaluating BODY."
 ;;------------------------------------------------------------------------------
 
 (defun imp-timing-restart ()
-  "'Restart' timing.
-
-1) Reset `imp-timing-sum' to zero.
-2) Print a starting separator to the timing buffer if needed.
-   - If `imp-timing-buffer' doesn't exists or is *Messages*, does nothing."
-  ;; Reset timing sum variable.
-  (setq imp-timing-sum 0.0)
+  "Reset the total and resume automatic display if enabled.
+Print a separator in an existing timing buffer except for *Messages*."
+  (setq imp-timing-sum 0.0
+        imp--timing-finalized? nil)
 
   ;; Broken up because it's too early for this... :|
   (cond
@@ -592,6 +593,7 @@ final timing message."
     (imp--timing-buffer-insert
      (format imp--timing-format-time-total
              imp-timing-sum))
+    (setq imp--timing-finalized? t)
     (when separator-line?
       (imp--timing-buffer-insert imp--timing-separator-final))))
 ;; (imp--timing-final)

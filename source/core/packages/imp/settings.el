@@ -217,6 +217,7 @@ to: `:messages'."
 
 
 (defcustom imp-timing-buffer-show-auto? t
-  "If non-nil, show `imp-timing-buffer' every time it gets a new message."
+  "If non-nil, show `imp-timing-buffer' on each message through the total.
+Later messages are logged quietly until `imp-timing-restart'."
   :group 'imp
   :type  '(boolean))

@@ -86,6 +86,29 @@
       (should (equal err '(file-error "broken init"))))
     (should (equal (buffer-string) "├─use-package cl-lib..."))))
 
+(ert-deftest imp-package-test:/deferred-config-after-summary ()
+  (imp-package-test--with-tree
+    (let ((imp-timing-buffer-show-auto? t)
+          (imp--timing-finalized? nil)
+          (imp-timing-sum 0.0)
+          (imp--timing-indent 0)
+          shown)
+      (cl-letf (((symbol-function 'display-buffer)
+                 (lambda (buffer &rest _) (push buffer shown))))
+        (eval '(use-package imp-test-late :defer t :config (ignore)) t)
+        (should (member imp-timing-buffer shown))
+        (setq shown nil)
+        (imp--timing-final)
+        (should (member imp-timing-buffer shown))
+        (setq shown nil)
+        (provide 'imp-test-late)
+        (goto-char (point-min))
+        (should (search-forward "total" nil t))
+        (should (search-forward "use-package imp-test-late :config..." nil t))
+        (should-not shown)
+        (imp-timing-restart)
+        (should (member imp-timing-buffer shown))))))
+
 (ert-deftest imp-package-test:/deferred-config-error ()
   (imp-package-test--with-tree
     (eval '(use-package imp-test-delayed :defer t :catch nil
