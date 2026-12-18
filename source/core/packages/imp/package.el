@@ -226,14 +226,7 @@ This is a wrapper around `eval-after-load' that:
         ;;------------------------------
         ((symbolp feature)
          (list (if (or (not (bound-and-true-p byte-compile-current-file))
-                       ;; `imp-require' will check Emacs and imp for:
-                       ;;   1) Is the feature already provided?
-                       ;;   2) Can the feature be provided right now?
-                       ;; It signals an `error' if the answers are no, which
-                       ;; we need to prevent; this is just a check for if it's
-                       ;; ready right now.
-                       (ignore-error '(error user-error)
-                         (imp-require feature)))
+                       (imp-feature? feature))
                    #'progn
                  #'with-no-warnings)
                ;; We intentionally avoid `with-eval-after-load' to prevent eager
