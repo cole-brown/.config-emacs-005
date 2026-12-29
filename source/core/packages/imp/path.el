@@ -38,11 +38,10 @@
 
 (require 'seq)
 (require 'subr-x)
+(require 'cl-lib)
 
-
-;;------------------------------------------------------------------------------
-;; Path Errors and Validation
-;;------------------------------------------------------------------------------
+(defvar imp-roots nil
+  "List of (ROOT DIRECTORY) entries registered by `imp-path-root-set'.")
 
 (defun imp--path-error (caller string &rest args)
   "Signal `imp-path-error' with CALLER, STRING and ARGS formatted by `imp--output'."
@@ -50,26 +49,10 @@
 
 
 (defun imp--path-validate (path)
-  "PATH is an absolute path string."
-  (cond ((not (stringp path))
-         (imp--path-error 'imp--path-validate
-                          "PATH must be string. Got a %s: '%s'"
-                          (type-of path)
-                          path))
-
-        ((not (file-name-absolute-p path))
-         (imp--path-error 'imp--path-validate
-                          "PATH string must be an absolute path. Got: '%s'"
-                          path))
-
-        ;; OK: PATH is string and absolute path
-         (t
-          path)))
-
-
-;;------------------------------------------------------------------------------
-;; Macro Expansion Helpers
-;;------------------------------------------------------------------------------
+  "Return PATH if absolute, otherwise signal `imp-path-error'."
+  (unless (and (stringp path) (file-name-absolute-p path))
+    (imp--path-error 'imp--path-validate "Expected an absolute path, got %S" path))
+  path)
 
 (eval-and-compile
   (defun imp--path-normalize-segment (segment)
@@ -255,82 +238,18 @@ Else split on forward slash only."
 
 
 (defun imp-path-sans-extension (path ext)
-  "Remove EXT from PATH, if present.
-
-EXT should be a string or one of these symbols:
-  `t', `any', `:any'
-If EXT is string, only remove PATH's extension if it matches EXT.
-If EXT is a valid symbol, remove whatever extension that PATH has.
-
-(imp-path-sans-extension \"jeff/jill.el\" \".el\")
-  ->\"jeff/jill\""
-  (let ((any-ext '(t any :any)))
-    ;; NOTE: This should work with just about any path/file string,
-    ;; so go easy on input validation.
-    (cond ((and (not (stringp ext))
-                (not (memq ext any-ext)))
-           (imp--path-error 'imp-path-sans-extension
-                            "EXT must be a string. Got %S: %S"
-                            (type-of ext)
-                            ext))
-          ((not (stringp path))
-           (imp--path-error 'imp-path-sans-extension
-                            "PATH must be a string. Got %S: %S"
-                            (type-of path)
-                            path))
-          ;; Remove whatever EXT.
-          ((memq ext any-ext)
-           (file-name-sans-extension path))
-          ;; Remove specific EXT.
-          ((string= (file-name-extension path)
-                    (string-remove-prefix "." ext))
-           (file-name-sans-extension path))
-          ;; EXT not found to remove; return original PATH.
-          (t
-           path))))
-;; (imp-path-sans-extension "foo/bar/" ".el")
-;; (imp-path-sans-extension "foo/bar/" t)
-;; (imp-path-sans-extension "foo/bar/baz.el" ".el")
-;; (imp-path-sans-extension "foo/bar/baz.el" "el")
-;; (imp-path-sans-extension "foo/bar/baz.el" :any)
-
+  "Remove the extension of PATH if it matches EXT, or any extension for :any."
+  (unless (and (stringp path) (or (stringp ext) (memq ext '(t any :any))))
+    (imp--path-error 'imp-path-sans-extension "Invalid path or extension: %S %S" path ext))
+  (if (or (symbolp ext) (equal (file-name-extension path) (string-remove-prefix "." ext)))
+      (file-name-sans-extension path)
+    path))
 
 (defun imp-path-parent (path)
-  "Return the parent directory component of PATH."
-  (cond
-   ;;------------------------------
-   ;; Validation
-   ;;------------------------------
-   ((not (stringp path))
-    (imp--path-error 'imp-path-parent
-                     "PATH must be a string. Got %S: %S"
-                     (type-of path)
-                     path))
-
-   ;;------------------------------
-   ;; Figure out path type so we can figure out parent.
-   ;;------------------------------
-   ;; Directory path?
-   ((string= (file-name-as-directory path) path)
-    ;; First get the dirname:      "/foo/bar/" -> "/foo/bar"
-    ;; Then get its parent dir:    "/foo/bar"  -> "/foo/"
-    ;; Then get the parent's name: "/foo/"     -> "/foo"
-    (directory-file-name
-     (file-name-directory
-      (directory-file-name path))))
-
-   ;; File path?
-   (t
-    ;; First get its parent dir:   "/foo/bar.el" -> "/foo/"
-    ;; Then get the parent's name: "/foo/"       -> "/foo"
-    (directory-file-name (file-name-directory path)))))
-;; (imp-path-parent "/foo/bar/")
-;; (imp-path-parent "/foo/bar.el")
-
-
-;;------------------------------------------------------------------------------
-;; Current File and Directory
-;;------------------------------------------------------------------------------
+  "Return the parent directory of PATH without a trailing slash."
+  (unless (stringp path)
+    (imp--path-error 'imp-path-parent "Expected a path string, got %S" path))
+  (directory-file-name (file-name-directory (directory-file-name path))))
 
 (defun imp-path-current-file ()
   "Return the path of the file this function is called from."
@@ -391,151 +310,90 @@ If EXT is a valid symbol, remove whatever extension that PATH has.
 ;; Feature Roots
 ;;------------------------------------------------------------------------------
 
-(defun imp-path-root-set (feature dirpath)
-  "Register DIRPATH as the root of FEATURE for subsequent `imp' loads.
+(defun imp-path-root-get (root)
+  "Return the directory registered for ROOT, or nil."
+  (cadr (assq root imp-roots)))
 
-Check that a new root names an existing directory.  Repeating the same
-registration is harmless."
-  (let* ((base (imp-feature-first feature))
-         (root (imp-path dirpath))
-         (existing (imp-path-root-get base)))
-    (cond (existing
-           (unless (string= existing root)
-             (imp--path-error 'imp-path-root-set
-                              "Feature %S already has root %S, cannot set it to %S"
-                              base existing root)))
-          ((not (file-directory-p root))
-           (imp--path-error 'imp-path-root-set
-                            "Path does not exist or is not a directory: %s" root))
-          (t
-           (push (list base root) imp-roots)))))
-;; (imp-path-root-set 'imp (imp-path-current-dir))
+(defun imp-path-root-set (root directory)
+  "Register DIRECTORY under the symbol ROOT.  Repeating a registration is safe."
+  (unless (and (symbolp root) root (not (eq root t)) (not (keywordp root)))
+    (imp--path-error 'imp-path-root-set "Expected a root symbol, got %S" root))
+  (let ((dir (imp-path directory))
+        (old (imp-path-root-get root)))
+    (cond (old
+           (unless (equal old dir)
+             (imp--path-error 'imp-path-root-set "Root %S already points to %S, not %S"
+                              root old dir)))
+          ((not (file-directory-p dir))
+           (imp--path-error 'imp-path-root-set "Not a directory: %S" dir))
+          (t (push (list root dir) imp-roots)))))
 
-
-(defun imp-path-root-get (feature)
-  "Return the registered root directory for FEATURE, or nil if unregistered."
-  (when-let* ((base (imp-feature-first feature))
-              (dir (car (imp--alist-get-value base imp-roots))))
-    (imp-path dir)))
-;; (imp-path-root-get 'imp)
-;; (imp-path-root-get 'dne)
-
-
-(defun imp-path-root-delete (feature)
-  "Delete the root path for FEATURE."
-  (imp--alist-delete (imp-feature-first feature) imp-roots))
-;; imp-roots
-;; (imp-path-root-delete 'imp)
-
-
-;;------------------------------------------------------------------------------
-;; Feature and Relative Paths
-;;------------------------------------------------------------------------------
-
-(defun imp-path-of-feature (feature)
-  "Return the path for FEATURE.
-
-Resolve registered features under their directory in `imp-roots' and
-features starting with `./' under `imp-path-current-dir'.  Other features
-produce relative paths."
-  (declare (side-effect-free t))
-  (let* ((feature (imp-feature-normalize feature))
-         (name (symbol-name feature))
-         (root (or (imp-path-root-get feature)
-                   (when (string-prefix-p "./" name)
-                     (imp-path-current-dir)))))
-    (if root
-        ;; The first segment selects ROOT.  Join the remaining runtime list
-        ;; into one string for the flat arguments of `imp-path'.
-        (imp-path root (string-join (cdr (imp-feature-split feature)) "/"))
-      (imp-path-join name))))
-;; (imp-path-of-feature 'imp:/foo/bar)
-;; (imp-path-of-feature 'imp)
-;; (imp-path-of-feature './foo/bar)
-;; (imp-path-of-feature 'foo/bar)
-
-
-(defun imp--path-expand-load-name (feature path)
-  "Expand PATH relative to its prefix or `default-directory'.
-Resolve ./ from the current file and :/ from FEATURE's registered root."
-  (cond ((string-prefix-p "./" path)
-         (imp-path (imp-path-current-dir) (string-remove-prefix "./" path)))
-        ((string-prefix-p ":/" path)
-         (if-let* ((root (imp-path-root-get feature)))
-             (imp-path root (string-remove-prefix ":/" path))
-           (imp--path-error 'imp--path-expand-load-name
-                            "Path %S requires a registered root for %S" path feature)))
-        (t (imp-path path))))
-
-
-(defun imp--path-load-target (feature path &optional resolve)
-  "Return (NAME . FILE) for FEATURE and optional PATH at runtime.
-Apply RESOLVE, if supplied, to the expanded name before probing the
-filesystem for a loadable file.  Return nil for FILE on a miss."
-  (let ((expanded (if path
-                      (imp--path-expand-load-name feature path)
-                    (imp-path-of-feature feature))))
-    (unless (file-name-absolute-p expanded)
-      (imp--path-error 'imp--path-load-target
-                       "Cannot infer a path for %S. Specify :path or register a root."
-                       feature))
-    (let* ((name (if resolve (funcall resolve expanded) expanded))
-           (file (and name (imp-path-load-file name))))
-      ;; Only explicit paths can name a base directory.  Reuse a successful
-      ;; lookup so an extensionless file is located just once.
-      (when (and path name (not file) (not (string-suffix-p ".el" name)))
-        (setq name (imp-path name (string-join (imp-feature-split feature) "/"))
-              file (imp-path-load-file name)))
-      (cons (or name expanded) file))))
-
-
-(defun imp-path-for-load (feature &optional path)
-  "Return an absolute path for loading FEATURE.
-
-Without PATH, infer the path from a registered root or a `./' feature.
-Expand an explicit PATH with `imp--path-expand-load-name'.  Keep a .el
-filename or a path that `imp-path-load-file' locates on disk.  Otherwise
-append all of FEATURE's segments to the directory."
-  (car (imp--path-load-target feature path)))
-
+(defun imp-path-root-delete (root)
+  "Remove ROOT from the directory registry."
+  (setq imp-roots (assq-delete-all root imp-roots)))
 
 (defun imp-path-relative (root path)
-  "Get segment of PATH that is relative to ROOT.
-
-ROOT should be:
-  - feature - Something that `imp-feature-normalize' can handle.
-    - Returned path will be relative to the entry in `imp-roots'.
-    - Will raise an error if the feature does not have a path root.
-  - string - an absolute path
-    - Returned path will be relative to this absolute path.
-
-PATH should be an absolute path string."
-  (declare (side-effect-free t))
-  ;; Both ROOT and PATH must be valid (absolute) paths.
-  (let* ((root (imp--path-validate (if (and root (symbolp root))
-                                       (imp-path-of-feature root)
-                                     root)))
-         (path (imp--path-validate path))
-         (root (file-name-as-directory (imp-path root)))
-         (path (imp-path path)))
-    (unless (string-prefix-p root path)
+  "Return the part of absolute PATH under ROOT, resolving symlinks.
+ROOT is a registered symbol or an absolute directory name."
+  (let* ((dir (if (symbolp root) (imp-path-root-get root) root))
+         (base (file-name-as-directory (imp-path (imp--path-validate dir))))
+         (file (imp-path (imp--path-validate path))))
+    (unless (string-prefix-p base file)
       (imp--path-error 'imp-path-relative "%S is outside root %S" path root))
-    (string-remove-prefix root path)))
-;; (imp-path-relative 'imp:/path (imp-path (imp-path-current-dir) "path/to/thing"))
-;; (imp-path-relative (imp-path-current-dir) (imp-path (imp-path-current-dir) "path/to/thing"))
-;; (imp-path-relative nil (imp-path (imp-path-current-dir) "path/to/thing"))
+    (string-remove-prefix base file)))
 
+;; File lookup
 
-;;------------------------------------------------------------------------------
-;; The Init.
-;;------------------------------------------------------------------------------
-;; Set `imp' root idempotently.
-;;   - Might as well automatically fill ourself in.
-;;     - dogfood, etc.
-(unless (imp-path-root-get 'imp)
-  (imp-path-root-set 'imp (imp-path-current-dir)))
+(defun imp--path-root-name (feature)
+  "Return the first segment of the literal FEATURE symbol for path lookup."
+  (intern (string-remove-suffix ":" (car (string-split (symbol-name feature) "/")))))
 
+(defun imp-path-of-feature (feature)
+  "Resolve FEATURE under its registered root or relative to the calling file.
+Return a relative name when no root is registered."
+  (let* ((name (symbol-name feature))
+         (root (imp-path-root-get (imp--path-root-name feature))))
+    (cond ((string-prefix-p "./" name)
+           (imp-path (imp-path-current-dir) (substring name 2)))
+          (root
+           (let ((slash (string-search "/" name)))
+             (imp-path root (if slash (substring name (1+ slash)) ""))))
+          (t (string-replace ":/" "/" name)))))
 
-;;------------------------------------------------------------------------------
-;; The End.
-;;------------------------------------------------------------------------------
+(defun imp--path-expand-load-name (feature path)
+  "Expand PATH relative to the caller, FEATURE's root or `default-directory'."
+  (cond ((not (stringp path))
+         (imp--path-error 'imp-resolve-file "Expected a path string for %S, got %S"
+                          feature path))
+        ((string-prefix-p "./" path)
+         (imp-path (imp-path-current-dir) (substring path 2)))
+        ((string-prefix-p ":/" path)
+         (if-let* ((root (imp-path-root-get (imp--path-root-name feature))))
+             (imp-path root (substring path 2))
+           (imp--path-error 'imp-resolve-file "No registered root for %S" feature)))
+        (t (imp-path path))))
+
+(cl-defun imp-resolve-file (feature &key (path nil supplied) mux optional)
+  "Locate FEATURE at runtime, returning the exact filename for `load'.
+An explicit PATH names a file or a base directory.  Apply MUX before
+looking up load suffixes.  OPTIONAL permits a missing file, returning nil.
+Invalid paths and missing roots always signal an error."
+  (let* ((expanded (if supplied
+                       (imp--path-expand-load-name feature path)
+                     (imp-path-of-feature feature)))
+         (base (imp--path-validate expanded))
+         (name (if mux (imp--mux-path-find base) base))
+         (file (and name (imp-path-load-file name))))
+    ;; A missing mux match must never fall back to the parent directory.
+    (when (and supplied name (not file) (not (string-suffix-p ".el" name)))
+      (setq name (imp-path name (string-replace ":/" "/" (symbol-name feature)))
+            file (imp-path-load-file name)))
+    (when imp--debugging?
+      (message "imp: %s at %s -> %s" feature (or name base) file))
+    (cond (file)
+          (optional
+           (imp-timing-skip-optional-dne feature (or name base))
+           nil)
+          (t (imp--error 'imp-resolve-file "Cannot locate %S at %S" feature (or name base))))))
+
+;;; path.el ends here

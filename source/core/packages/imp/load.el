@@ -1,668 +1,100 @@
-;;; imp/load.el --- Load Files -*- lexical-binding: t; -*-
-;;
-;; Author:     Cole Brown <https://github.com/cole-brown>
-;; Maintainer: Cole Brown <code@brown.dev>
-;; URL:        https://github.com/cole-brown/.config-emacs
-;; Created:    2021-05-07
-;; Timestamp:  2026-09-22
-;;
-;; These are not the GNU Emacs droids you're looking for.
-;; We can go about our business.
-;; Move along.
-;;
-;;; Commentary:
-;;
-;;                                 ──────────
-;; ╔════════════════════════════════════════════════════════════════════════╗
-;; ║                               Load Files                               ║
-;; ╚════════════════════════════════════════════════════════════════════════╝
-;;                                   ──────
-;;                      This is, like, the whole point.
-;;                                 ──────────
-;;
-;; Special thanks/apologies/condolences to Doom's `load!' macro,
-;; which this was originally based off of, but is not anymore.
-;;
-;; Flagrantly stolen from `use-package-core.el',
-;;  - https://github.com/jwiegley/use-package/blob/cba23de38d0a0c361f591be450d97dfc277469d3/use-package-core.el
-;; And lovingly beaten to death.
-;;   (apologies to John Wiegley)
-;;
+;;; imp/load.el --- Declare configuration file loads  -*- lexical-binding: t; -*-
+
 ;;; Code:
 
-(require 'cl-lib)
-
-;;------------------------------------------------------------------------------
-;;; Keyword Processing
-;;------------------------------------------------------------------------------
-
-;;; Keywords
-;;
-
-(defun imp-parser-keyword-index (keyword)
-  (cl-loop named outer
-           with index = 0
-           for k in imp-parser-keywords do
-           (if (eq k keyword)
-               (cl-return-from outer index))
-           (cl-incf index)))
-
-(defun imp-parser-normalize-plist (feature input &optional plist merge-function)
-  "Given a pseudo-plist, normalize it to a regular plist.
-The normalized key/value pairs from input are added to PLIST,
-extending any keys already present."
-  (if (null input)
-      plist
-    (let* ((keyword (car input))
-           (xs (imp-parser-split-list #'keywordp (cdr input)))
-           (args (car xs))
-           (tail (cdr xs))
-           (normalizer
-            (intern-soft (concat "imp-parser-normalize/"
-                                 (symbol-name keyword))))
-           (args-norm (and (functionp normalizer)
-                     (funcall normalizer feature keyword args)))
-           (error-string (format "Unrecognized keyword: %s" keyword)))
-      (if (memq keyword imp-parser-keywords)
-          (progn
-            (setq plist (imp-parser-normalize-plist
-                         feature tail plist merge-function))
-            (plist-put plist keyword
-                       (if (plist-member plist keyword)
-                           (funcall merge-function keyword args-norm
-                                    (plist-get plist keyword))
-                         args-norm)))
-        (if imp-parser-ignore-unknown-keywords
-            (progn
-              (display-warning 'imp-parser error-string)
-              (imp-parser-normalize-plist
-               feature tail plist merge-function))
-          (imp--error 'imp-parser-normalize-plist error-string))))))
-
-(defun imp-parser-unalias-keywords (feature args)
-  "Convert aliased args to their canonical args.
-
-Convert:
-  - `:when'   -> `:if'
-  - `:unless' -> `:if'
-  - `:stats'  -> `:statistics'
-  - `:mux'    -> `:multiplex'"
-  ;; convert args            :from       :to
-  (setq args (cl-nsubstitute :multiplex  :mux   args))
-  (setq args (cl-nsubstitute :statistics :stats args))
-  (setq args (cl-nsubstitute :if         :when  args))
-
-  ;; convert `:unless' to `:if' (not)
-  (let (temp)
-    (while (setq temp (plist-get args :unless))
-      (setq args (imp-parser-plist-delete-first args :unless)
-            args (append args `(:if (not ,temp))))))
-  args)
-
-(defun imp-parser-merge-keys (key new old)
-  (let ((merger (assq key imp-parser-merge-key-alist)))
-    (if merger
-        (funcall (cdr merger) new old)
-      (append new old))))
-
-(defun imp-parser-sort-keywords (plist)
-  (let (plist-grouped)
-    (while plist
-      (push (cons (car plist) (cadr plist))
-            plist-grouped)
-      (setq plist (cddr plist)))
-    (let (result)
-      (cl-dolist
-          (x
-           (nreverse
-            (sort plist-grouped
-                  #'(lambda (l r) (< (imp-parser-keyword-index (car l))
-                                     (imp-parser-keyword-index (car r)))))))
-        (setq result (cons (car x) (cons (cdr x) result))))
-      result)))
-
-(defun imp-parser-normalize-keywords (feature args)
-  "Normalize and order the supplied keywords for FEATURE without evaluating them."
-  ;; Ignore the placeholder inserted by `elisp--local-variables' for completion.
-  (setq args (imp-parser-unalias-keywords feature (delq 'elisp--witness--lisp args)))
-  (when (> (cl-count :path args) 1)
-    (imp--error 'imp-parser-normalize-keywords
-                "%S accepts only one :path" feature))
-  (imp-parser-sort-keywords
-   (imp-parser-normalize-plist feature args nil #'imp-parser-merge-keys)))
-
-(defun imp-parser-process-keywords (feature plist &optional state)
-  "Process the next keyword in the free-form property list PLIST.
-The values in the PLIST have each been normalized by the function
-imp-parser-normalize/KEYWORD.
-
-STATE is a property list that the function may modify and/or
-query.  This is useful if a package defines multiple keywords and
-wishes them to have some kind of stateful interaction.
-
-Unless the KEYWORD being processed intends to ignore remaining
-keywords, it must call this function recursively, passing in the
-plist with its keyword and argument removed, and passing in the
-next value for the STATE."
-  (if (null plist)
-      ;; No more keywords to process; do the thing!
-      (imp-parser-load feature state)
-
-    ;; Process the next keyword.
-    (let* ((keyword (car plist))
-           (arg (cadr plist))
-           (rest (cddr plist)))
-      (unless (keywordp keyword)
-        (imp--error 'imp-parser-process-keywords
-                    "%s is not a keyword"
-                    keyword))
-      (let* ((handler (concat "imp-parser-handler/" (symbol-name keyword)))
-             (handler-sym (intern handler)))
-        (if (functionp handler-sym)
-            (funcall handler-sym feature keyword arg rest state)
-          (imp--error 'imp-parser-process-keywords
-                      "Keyword handler not defined: %s"
-                      handler))))))
-
-
-(cl-defun imp--load (feature &key (path nil supplied?) root multiplex optional (error t))
-  "Resolve and load FEATURE at runtime, returning nil for an optional miss.
-An explicit PATH must be a string.  Otherwise infer it from FEATURE.
-Apply MULTIPLEX before the final lookup.  Register ROOT only when a file
-was found, before evaluating that file.  ERROR controls missing-file errors."
-  (when (and supplied? (not (stringp path)))
-    (imp--path-error 'imp--load "Expected a path string for %S, got %S" feature path))
-  (let* ((feature (imp-feature-normalize feature))
-         (resolve (when (eq multiplex 'hash) #'imp--mux-path-find))
-         (target (imp--path-load-target feature path resolve))
-         (name (car target))
-         (file (cdr target)))
-    (cond (file
-           (when root
-             (imp-path-root-set root (imp-path-parent file)))
-           (when imp--debugging?
-             (imp--debug 'imp--load "load '%s' => '%s'" name file))
-           (imp-timing feature file
-             (load file (not error) 'nomessage 'nosuffix)))
-          (optional
-           (imp-timing-skip-optional-dne feature name)
-           nil)
-          (error
-           (imp--error 'imp--load "Cannot locate a file for %S at %S" feature name)))))
-
-
-(defun imp-parser-load (feature state)
-  "Emit one runtime load for FEATURE inside the guards built by the handlers."
-  (let ((root (plist-get state :root))
-        (mux (plist-get state :multiplex)))
-    `((imp--load ',feature
-                 ,@(when (plist-member state :path) `(:path ,(plist-get state :path)))
-                 ,@(when root `(:root ',root))
-                 ,@(when mux `(:multiplex ',mux))
-                 ,@(when (plist-member state :optional)
-                     `(:optional ,(plist-get state :optional)))
-                 ,@(when (plist-member state :error)
-                     `(:error ,(plist-get state :error)))))))
-
-
-;;------------------------------------------------------------------------------
-;;; Keyword Handlers
-;;------------------------------------------------------------------------------
-
-;;------------------------------
-;;;; `FEATURE' arg
-;;------------------------------
-
-(defun imp-parser-normalize-feature (feature)
-  "Normalize FEATURE syntax without consulting the runtime root registry."
-  (intern (string-join (imp--feature-normalize-chain feature) "/")))
-
-;;------------------------------
-;;;; `:disabled'
-;;------------------------------
-;; No handlers; handled by `imp-parser' personally.
-
-;;------------------------------
-;;;; `:error'
-;;------------------------------
-
-(defalias 'imp-parser-normalize/:error 'imp-parser-normalize-only-one-value-or-flag)
-(defalias 'imp-parser-handler/:error   'imp-parser-handle-state)
-
-;;------------------------------
-;;;; `:optional'
-;;------------------------------
-
-(defalias 'imp-parser-normalize/:optional 'imp-parser-normalize-only-one-value-or-flag)
-(defalias 'imp-parser-handler/:optional   'imp-parser-handle-state)
-
-;;------------------------------
-;;;; `:if' `:when' `:unless'
-;;------------------------------
-
-(defalias 'imp-parser-normalize/:if     'imp-parser-normalize-only-one-value)
-(defalias 'imp-parser-normalize/:when   'imp-parser-normalize-only-one-value)
-(defalias 'imp-parser-normalize/:unless 'imp-parser-normalize-only-one-value)
-
-(defun imp-parser-handler/:if (feature keyword pred rest state)
-  (let ((body (imp-parser-process-keywords feature rest state)))
-    `((when ,pred ,@body))))
-
-(defalias 'imp-parser-handler/:when 'imp-parser-handler/:if)
-
-(defun imp-parser-handler/:unless (feature keyword pred rest state)
-  (let ((body (imp-parser-process-keywords feature rest state)))
-    `((unless ,pred ,@body))))
-
-;;------------------------------
-;;;; `:requires'
-;;------------------------------
-
-(defalias 'imp-parser-normalize/:requires 'imp-parser-normalize-symlist)
-
-(defun imp-parser-handler/:requires (feature keyword requires rest state)
-  (let ((body (imp-parser-process-keywords feature rest state)))
-    (if (null requires)
-        body
-      `((when ,(if (> (length requires) 1)
-                   `(not (member nil (mapcar #'featurep ',requires)))
-                 `(featurep ',(car requires)))
-          ,@body)))))
-
-;;------------------------------
-;;;; `:path'
-;;------------------------------
-
-(defun imp-parser-normalize/:path (feature keyword args)
-  "Return an unevaluated path expression for FEATURE.
-Validate the syntax of ARGS and translate directory shortcuts.  Variables
-and forms retain the caller's lexical scope and are evaluated at load time."
-  (let ((arg (imp-parser-args-only-one keyword args)))
-    (cond
-     ((stringp arg) arg)
-     ((memq arg '(feature root feature-root from-feature relative-to-feature))
-      ":/")
-     ((memq arg '(emacs .emacs .emacs.d)) 'user-emacs-directory)
-     ((and (symbolp arg) arg (not (eq arg t)))
-      (let ((name (symbol-name arg)))
-        (if (or (string-prefix-p "./" name) (string-prefix-p ":/" name))
-            name
-          arg)))
-     ((and (eq (car-safe arg) 'quote) (length= arg 2) (stringp (cadr arg)))
-      (cadr arg))
-     ((and (consp arg) (not (eq (car arg) 'quote))
-           (or (symbolp (car arg)) (eq (car-safe (car arg)) 'lambda)))
-      arg)
-     (t
-      (imp--error 'imp-parser-normalize/:path
-                  "%S expects one path expression for %S, got %S" keyword feature arg)))))
-
-
-(defalias 'imp-parser-handler/:path 'imp-parser-handle-state)
-
-;;------------------------------
-;;;; `:root'
-;;------------------------------
-
-(defun imp-parser-normalize/:root (feature keyword args)
-  "Use the first segment of a literal root name, or FEATURE for a bare flag."
-  (let ((root (if args (imp--unquote (imp-parser-args-only-one keyword args)) t)))
-    (cond ((eq root t) (imp-feature-first feature))
-          ((or (imp-parser-non-nil-symbolp root) (stringp root))
-           (imp-feature-first root))
-          (t
-           (imp--error 'imp-parser-normalize/:root
-                       "%S expects a literal symbol or string, got %S" keyword root)))))
-
-(defalias 'imp-parser-handler/:root 'imp-parser-handle-state)
-
-;;------------------------------
-;;;; `:multiplex' `:mux'
-;;------------------------------
-;; `:mux' currently takes zero to one symbol args.
-;; Allowed symbols are:
-;;   - `hash' - multiplex based on system's hash
-
-(defun imp-parser-normalize/:multiplex (feature keyword args)
-  (if (null args)
-      ;; keyword used as a flag (by itself; no value), so normalize to default.
-      'hash
-    (let ((args* (imp-parser-normalize-only-one-symbol feature keyword args)))
-      (if (and (= 1 (length args*))
-               (memq (car-safe args*) '(hash :hash)))
-          'hash
-        (imp--error (which-function)
-                    '("`:multiplex' does not understand args. "
-                      "Only `hash', nil, and nothing are valid args: %S -> %S")
-                    args args*)))))
-;; (imp-parser-normalize/:multiplex :test :multiplex nil)
-;; (imp-parser-normalize/:multiplex :test :multiplex '(hash))
-;; (imp-parser-normalize/:multiplex :test :multiplex '(:hash))
-
-(defalias 'imp-parser-handler/:multiplex 'imp-parser-handle-state)
-
-;; TODO(stats): uncomment
-;; ;;------------------------------
-;; ;;;; `:stats'
-;; ;;------------------------------
-;;
-;; (defun imp-parser-normalize/:stats (feature keyword args)
-;;   (imp-parser-normalize-symbols feature
-;;                                 (or args '(t))))
-;; ;; (imp-parser-normalize/:stats 'testing :stats nil)
-;; ;; (imp-parser-normalize/:stats 'testing :stats '(t))
-;; ;; (imp-parser-normalize/:stats 'testing :stats '(autoshow))
-;; ;; (imp-parser-normalize/:stats 'testing :stats '(timing autoshow))
-;; ;; (imp-parser-normalize/:stats 'testing :stats '("hello"))
-;;
-;; (defun imp-parser-handler/:stats (feature keyword arg rest state)
-;;   ;; ARG is a list of symbols.
-;;   (let (denormalized)
-;;     ;; Denormalize stats into stat flags.
-;;     (when (or (memq t         arg)
-;;               (memq 'default  arg)
-;;               (memq 'defaults arg))
-;;       ;; Expand t into default stat flags.
-;;       ;; TODO(stats): Put default flags in a const/var/custom.
-;;       (setq denormalized (append denormalized '(timing))))
-;;
-;;     ;; Add known stat flags.
-;;     ;; TODO(stats): Put valid flags in a const/var/custom.
-;;     (when-let ((valid (cl-intersection arg '(timing autoshow debug))))
-;;       (setq denormalized (append denormalized valid)))
-;;
-;;     ;; TODO(stats): error for unknown flags?
-;;
-;;     ;; Deduplicate flags.
-;;     (setq denormalized (seq-uniq denormalize))
-;;
-;;     ;; Add stat flags into state & continue to next handler.
-;;     (imp-parser-handle-state feature keyword denormalized rest state)))
-
-;;------------------------------
-;;;; `:catch'
-;;------------------------------
-;; TODO: Add this keyword back in?
-;; TODO: is this better than `imp-parser-verbose' == `errors'?
-;; TODO: is this better than `imp-parser-verbose' == `debug'?
-
-;; (defvar imp-parser--form)
-;; (defvar imp-parser--hush-function #'(lambda (keyword body) body))
-
-;; (defsubst imp-parser-hush (context keyword body)
-;;   `((condition-case-unless-debug err
-;;         ,(macroexp-progn body)
-;;       (error (funcall ,context ,keyword err)))))
-
-;; (defun imp-parser-normalize/:catch (feature keyword args)
-;;   (if (null args)
-;;       t
-;;     (imp-parser-only-one keyword args
-;;       imp-parser--hush-function)))
-
-;; (defun imp-parser-handler/:catch (feature keyword arg rest state)
-;;   (let* ((context (cl-gentemp "imp-parser--warning")))
-;;     (cond
-;;      ((not arg)
-;;       (imp-parser-process-keywords feature rest state))
-;;      ((eq arg t)
-;;       `((defvar ,context
-;;           #'(lambda (keyword err)
-;;               (let ((msg (format "%s/%s: %s" ',feature keyword
-;;                                  (error-message-string err))))
-;;                 ,@(when (eq imp-parser-verbose 'debug)
-;;                     `((with-current-buffer
-;;                           (get-buffer-create "*imp-parser*")
-;;                         (goto-char (point-max))
-;;                         (insert "-----\n" msg ,imp-parser--form)
-;;                         (emacs-lisp-mode))
-;;                       (setq msg
-;;                             (concat msg
-;;                                     " (see the *imp-parser* buffer)"))))
-;;                 (display-warning 'imp-parser msg :error))))
-;;         ,@(let ((imp-parser--hush-function
-;;                  (apply-partially #'imp-parser-hush context)))
-;;             (funcall imp-parser--hush-function keyword
-;;                      (imp-parser-process-keywords feature rest state)))))
-;;      ((functionp arg)
-;;       `((defvar ,context ,arg)
-;;         ,@(let ((imp-parser--hush-function
-;;                  (apply-partially #'imp-parser-hush context)))
-;;             (funcall imp-parser--hush-function keyword
-;;                      (imp-parser-process-keywords feature rest state)))))
-;;      (t
-;;       (imp--error 'imp-parser-handler/:catch "The :catch keyword expects 't' or a function")))))
-
-
-;;------------------------------
-;;;; `:defer'
-;;------------------------------
-;; TODO: Add this keyword back in?
-;; TODO: Make it able to defer for N seconds after emacs init.
-;; TODO: make it able to defer until N seconds of emacs being idle?
-
-;; (defalias 'imp-parser-normalize/:defer 'imp-parser-normalize-predicate)
-
-;; (defun imp-parser-handler/:defer (feature keyword arg rest state)
-;;   (let ((body (imp-parser-process-keywords feature rest state)))
-;;     (imp-parser-concat
-;;      ;; Load the package after a set amount of idle time, if the argument to
-;;      ;; `:defer' was a number.
-;;      (when (numberp arg)
-;;        `((run-with-idle-timer ,arg nil #'require
-;;                               ',(imp-parser-as-symbol feature) nil t)))
-;;      (if (or (not arg) (null body))
-;;          body
-;;        `((eval-after-load ',feature ',(macroexp-progn body)))))))
-
-
-;;------------------------------
-;;;; `:after'
-;;------------------------------
-
-(defalias 'imp-parser-normalize/:after 'imp-parser-normalize-recursive-symlist)
-
-(defun imp--after-once (action)
-  "Return a closure that runs ACTION once and remembers even a nil result."
-  (let (done result)
-    (lambda ()
-      (unless done
-        (setq done t result (funcall action)))
-      result)))
-
-(defun imp--after (deps action)
-  "Run ACTION after DEPS load.  A plain list means `:all'."
-  (cond
-   ((symbolp deps)
-    (eval-after-load deps action))
-   ((memq (car deps) '(:or :any))
-    (dolist (dep (cdr deps))
-      (imp--after dep action)))
-   (t
-    (let ((all (if (memq (car deps) '(:and :all)) (cdr deps) deps)))
-      ;; As with nested `eval-after-load' forms, the last dependency is outermost.
-      (while (cdr all)
-        (let ((dep (pop all))
-              (next action))
-          (setq action (lambda () (imp--after dep next)))))
-      (imp--after (car all) action)))))
-
-(defun imp-parser-handler/:after (feature _keyword arg rest state)
-  (let ((action `(lambda () ,@(imp-parser-process-keywords feature rest state))))
-    ;; Share the final action across all branches, including nested alternatives.
-    (when (and (consp arg) (seq-intersection (flatten-tree arg) '(:or :any)))
-      (setq action `(imp--after-once ,action)))
-    `((imp--after ',arg ,action))))
-
-
-;;------------------------------
-;;;; `:custom'
-;;------------------------------
-;; TODO: Add this keyword back in?
-;; TODO: Add something similar for `let' vars?
-
-;; (defun imp-parser-normalize/:custom (feature keyword args)
-;;   "Normalize imp-parser custom keyword."
-;;   (imp-parser-as-one keyword args
-;;     #'(lambda (keyword arg)
-;;         (unless (listp arg)
-;;           (imp--error 'imp-parser-normalize/:custom
-;;                       "%S expects a (<symbol> <value> [comment])"
-;;                       " or list of these"
-;;                       keyword))
-;;         (if (imp-parser-non-nil-symbolp (car arg))
-;;             (list arg)
-;;           arg))))
-
-;; (eval-and-compile
-;;   ;; Declare a synthetic theme for :custom variables.
-;;   ;; Necessary in order to avoid having those variables saved by custom.el.
-;;   (deftheme imp-parser))
-
-;; (enable-theme 'imp-parser)
-;; ;; Remove the synthetic imp-parser theme from the enabled themes, so
-;; ;; iterating over them to "disable all themes" won't disable it.
-;; (setq custom-enabled-themes (remq 'imp-parser custom-enabled-themes))
-
-;; (defcustom imp-parser-use-theme t
-;;   "If non-nil, use a custom theme to avoid saving :custom
-;; variables twice (once in the Custom file, once in the imp-parser
-;; call)."
-;;   :type 'boolean
-;;   :group 'imp-parser)
-
-;; (defun imp-parser-handler/:custom (feature keyword args rest state)
-;;   "Generate imp-parser custom keyword code."
-;;   (imp-parser-concat
-;;    (if (bound-and-true-p imp-parser-use-theme)
-;;        `((let ((custom--inhibit-theme-enable nil))
-;;            ;; Declare the theme here so imp-parser can be required inside
-;;            ;; eval-and-compile without warnings about unknown theme.
-;;            (unless (memq 'imp-parser custom-known-themes)
-;;              (deftheme imp-parser)
-;;              (enable-theme 'imp-parser)
-;;              (setq custom-enabled-themes (remq 'imp-parser custom-enabled-themes)))
-;;            (custom-theme-set-variables
-;;             'imp-parser
-;;             ,@(mapcar
-;;                #'(lambda (def)
-;;                    (let ((variable (nth 0 def))
-;;                          (value (nth 1 def))
-;;                          (comment (nth 2 def)))
-;;                      (unless (and comment (stringp comment))
-;;                        (setq comment (format "Customized with imp-parser %s" feature)))
-;;                      `'(,variable ,value nil () ,comment)))
-;;                args))))
-;;      (mapcar
-;;       #'(lambda (def)
-;;           (let ((variable (nth 0 def))
-;;                 (value (nth 1 def))
-;;                 (comment (nth 2 def)))
-;;             (unless (and comment (stringp comment))
-;;               (setq comment (format "Customized with imp-parser %s" feature)))
-;;             `(customize-set-variable (quote ,variable) ,value ,comment)))
-;;       args))
-;;    (imp-parser-process-keywords feature rest state)))
-
-
-;;------------------------------------------------------------------------------
-;;; The `imp' Macro
-;;------------------------------------------------------------------------------
-
-;;;###autoload
 (defmacro imp (feature &rest args)
-  "Load FEATURE.
+  "Load the file named by literal FEATURE, even if already provided.
 
-Expansion checks syntax and builds the load form.  Only when it runs
-do we evaluate the path, resolve roots and symlinks, and locate the file.
-A skipped declaration does no path work.
+Use (imp FEATURE :keyword VALUE ...).  Each keyword needs one value.
+FEATURE is a symbol such as user:/config/undo or ./types, or a relative
+string such as \"./types\".  A plain name needs a root or an explicit path.
+The file chooses which features, if any, to provide.
 
-Usage:
+:path EXPR      Evaluate EXPR once to get a filename or base directory.
+                A ./ prefix uses the current file at load time, :/ uses
+                the registered root, and other relative paths use
+                `default-directory'.  Bare variables are ordinary Elisp.
+                If a base does not locate a file and does not end in .el,
+                append the feature's segments and try load suffixes.
+:root NAME      Register the located file's parent before loading it.
+                Use t for FEATURE's first segment, or the first segment
+                of a literal symbol or string.
+:mux hash       Select the system directory marked by `imp-mux-path'.
+                The literal values t and nil enable and disable selection.
+:optional EXPR  When non-nil, report a missing file and return nil.
+                Invalid paths and errors in the file still propagate.
+:if EXPR        Continue only when EXPR is non-nil.  :when is equivalent.
+:unless EXPR    Continue only when EXPR is nil.
+:disabled EXPR  Skip when EXPR is non-nil.  A literal t expands to nil.
+:after SYMBOL   Defer loading until the named Emacs feature is provided.
+                Repeat for multiple dependencies.  Use a registered root
+                for a stable location across deferred loads.
 
-  (imp feature
-     [:keyword [option]]...)
-
-:disabled      Flag. Nothing happens; FEATURE is ignored completely if this keyword
-               is present.
-
-:path PATH     Supply exactly one file or base directory.  Omit `:path'
-               to infer the path from a registered root or a `./' feature.
-               Use `imp-path' to combine multiple segments into one path.
-               PATH may be a string, a variable, or a form that evaluates
-               to a string once at runtime.  Plain relative paths use
-               `default-directory'.  The following shortcuts are available.
-
-                 - \"./\" uses the current file's directory at load time.
-                 - \":/\" or `root' uses FEATURE's registered root.
-                 - `.emacs' uses `user-emacs-directory'.
-
-               With `:after', the current file can be the one that triggers
-               the load.  Use a registered root for a stable location.
-
-               A base directory gets FEATURE's segments appended.  A .el
-               filename or an existing loadable file is used as supplied.
-
-:root ROOT     Create an imp feature root for ROOT at PATH given in `:path'.
-               See var `imp-roots' and func `imp-path-root-set'.
-               ROOT is a literal symbol or string.  Use its first segment.
-               If ROOT is t or omitted, use the first segment of FEATURE.
-               Example:
-                 (imp imp/init
-                   :path (imp-path user-emacs-directory
-                                   \"path/to/imp\")
-                   :root)
-                 => imp-roots: '((imp \"~/.config/emacs/path/to/imp\") ...)
-
-:error ERR     Value (aka ERROR) can be:
-                 - nil
-                 - non-nil (default)
-                 - A form that should evaluate to one of the above.
-               If ERROR is nil, the function will not raise an error if:
-                 - The file doesn't exist.
-                 - FEATURE isn't provided after loading the file.
-               It will still raise an error if:
-                 - It cannot parse the inputs.
-                 - It cannot determine where to /look/ for the file.
-
-:optional OPT  Load FEATURE if it exists; do nothing if it does not.
-               OPT can be:
-                 - nil (default)
-                 - non-nil
-                 - A form that should evaluate to one of the above.
-
-:requires REQ  Assert that a feature already exists in `features'.
-               If assert fails, handle according to ERROR/OPTIONAL.
-               REQ can be:
-                 - nil
-                 - symbol
-                 - A form that should evaluate to one of the above.
-
-:if EXPR       Initialize and load only if EXPR evaluates to a non-nil value.
-:when EXPR     See `:if'.
-:unless EXPR   Opposite of `:if'.
-               Initialize and load only if EXPR evaluates to a nil value.
-
-:after AFTER   Delay the effect of the imp declaration until after the
-               named features have loaded. Before they have been loaded, no
-               other keyword has any effect at all, and once they have been
-               loaded it is as if `:after' was not specified.  Alternatives
-               (`:any' or `:or') run the body once per invocation."
+Guards run in declaration order before registering any :after callbacks.
+Only :if, :when, :unless and :after may repeat.  Path and optional forms run
+when the load is due, never during expansion."
   (declare (indent defun))
-  (unless (memq :disabled args)
-    (let* ((name (imp-parser-normalize-feature feature))
-           ;; Keyword aliases are rewritten in place.  Keep the original form intact.
-           (keywords (imp-parser-normalize-keywords name (copy-sequence args)))
-           (expansion (macroexp-progn (imp-parser-process-keywords name keywords))))
-      (when (eq imp-parser-verbose 'debug)
-        (message "%s\n%s\n%s\n\n%s\n  -->\n\n%s\n  ==>\n\n%s"
-                 (make-string 40 ?━) name (make-string 40 ?━)
-                 (pp-to-string `(imp ,feature ,@args))
-                 (pp-to-string `(imp ,name ,@keywords))
-                 (pp-to-string expansion)))
-      expansion)))
+  (when (and (stringp feature) (string-prefix-p "./" feature))
+    (setq feature (intern feature)))
+  (unless (and (symbolp feature) feature (not (eq feature t)) (not (keywordp feature)))
+    (imp--error 'imp "Expected a literal feature name, got %S" feature))
+  (let (seen root options guards after disabled)
+    (while args
+      (let ((key (pop args)))
+        (unless (keywordp key)
+          (imp--error 'imp "%S expected a keyword, got %S" feature key))
+        (when (or (null args) (keywordp (car args)))
+          (imp--error 'imp "%S needs a value for %S" feature key))
+        (when (memq key seen)
+          (imp--error 'imp "%S repeats %S" feature key))
+        (let ((value (pop args)))
+          (pcase key
+            (:path
+             (push key seen)
+             (unless (or (stringp value)
+                         (and value (symbolp value) (not (eq value t)))
+                         (and (consp value)
+                              (if (eq (car value) 'quote)
+                                  (stringp (cadr value))
+                                (or (symbolp (car value))
+                                    (eq (car-safe (car value)) 'lambda)))))
+               (imp--error 'imp "Invalid :path expression %S" value))
+             (setq options (plist-put options :path value)))
+            (:root
+             (push key seen)
+             (when (eq (car-safe value) 'quote) (setq value (cadr value)))
+             (setq root (cond ((eq value t) (imp--path-root-name feature))
+                              ((stringp value) (imp--path-root-name (intern value)))
+                              ((and value (symbolp value)) (imp--path-root-name value))
+                              (t (imp--error 'imp "Invalid :root name %S" value)))))
+            (:mux
+             (push key seen)
+             (unless (memq value '(hash t nil))
+               (imp--error 'imp "Expected :mux hash, t or nil, got %S" value))
+             (when value (setq options (plist-put options :mux t))))
+            (:optional
+             (push key seen)
+             (setq options (plist-put options :optional value)))
+            ((or :if :when) (push value guards))
+            (:unless (push `(not ,value) guards))
+            (:disabled
+             (push key seen)
+             (if (eq value t) (setq disabled t) (push `(not ,value) guards)))
+            (:after
+             (unless (and value (symbolp value) (not (eq value t)))
+               (imp--error 'imp "Expected a feature symbol for :after, got %S" value))
+             (push value after))
+            (_ (imp--error 'imp "Unknown keyword %S for %S" key feature))))))
+    (unless disabled
+      (let ((form `(let ((imp--file (imp-resolve-file ',feature ,@options)))
+                     (when imp--file
+                       ,@(when root
+                           `((imp-path-root-set ',root (file-name-directory imp--file))))
+                       (imp-timing ',feature imp--file
+                         (load imp--file nil 'nomessage 'nosuffix))))))
+        (dolist (dep after)
+          (setq form `(with-eval-after-load ',dep ,form)))
+        (if guards `(when (and ,@(nreverse guards)) ,form) form)))))
 
-
-;;------------------------------------------------------------------------------
-;; The End.
-;;------------------------------------------------------------------------------
 (provide 'imp:/load)
+;;; load.el ends here

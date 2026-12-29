@@ -41,8 +41,7 @@
 ;; Let this load error; imps are fundamental to this init.
 (load (expand-file-name "source/core/packages/imp/init.el" user-emacs-directory))
 
-;; Have imp time all `imp-load' and output a pretty buffer of info.
-;; This is now default.
+;; By default, imp records file and package timings in *imp-statistics*.
 ;; (customize-set-variable 'imp-timing-enabled? t)
 
 ;; (pp imp-roots)
@@ -137,7 +136,7 @@ export EDITOR=\"$VISUAL\""))
   ;;   C-h f str<TAB>
 
   (imp namespaced
-    :root
+    :root t
     :path (imp-path user-emacs-directory 'source 'core 'packages 'namespaced 'init.el))
 
 
@@ -219,7 +218,7 @@ export EDITOR=\"$VISUAL\""))
            (imp-mux-system))
 
   (imp secret.d
-    :root
+    :root t
     :path (pcase system-type
             ('gnu/linux
              "~/ocean/vault/.config/secret/emacs/2025-03-13_sn005/init.el")
@@ -370,4 +369,4 @@ export EDITOR=\"$VISUAL\""))
 ;;------------------------------------------------------------------------------
 ;; The End of File.
 ;;------------------------------------------------------------------------------
-;; (imp-provide emacs.d init)
+;; (provide 'emacs.d/init)

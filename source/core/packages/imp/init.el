@@ -92,7 +92,6 @@ Example:
   ;;------------------------------
   ;; Required by debug.
   ;;------------------------------
-  (imp--init-load "fundamental")
   (imp--init-load "output")
   (imp--init-load "error")
 
@@ -104,10 +103,9 @@ Example:
   ;;------------------------------
   ;; Order matters.
   ;;------------------------------
-  (imp--init-load "parser")
-  (imp--init-load "list")
   (imp--init-load "feature")
   (imp--init-load "path")
+  (imp-path-root-set 'imp (file-name-directory load-file-name))
   (imp--init-load "mux")
   (imp--init-load "timing-mode")
   (imp--init-load "timing")
