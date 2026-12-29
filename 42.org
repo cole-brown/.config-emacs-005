@@ -7294,7 +7294,33 @@ Let's try requiring values for keys.
 If the documentation is wrong, correct it while implementing.
 #+end_quote
 
-** implement it
+** ├DONE───┤ implement it
+CLOSED: [2026-12-28 Mon 21:33]
+:LOGBOOK:
+- State "├DONE───┤"  from "├CURRENT┤"  [2026-12-28 Mon 21:33]
+- State "├CURRENT┤"  from              [2026-12-28 Mon 19:35]
+:END:
+
+and then review all the commits
+  - [X] 77dc9ca
+  - [X] 13b69df
+  - [X] d6a3f0e
+  - [X] 612b7ba
+  - [X] 7e613f7
+  - [X] 7408d4f
+  - [X] 1a73a94
+
+
+** test it?
+
+restart emacs while on branch
+
+** use imp-provide-from-file or whatever as much as possible
+
+Or just provide less?
+Don't think I need a ton of feature names for init?
+
+see commit 13b69df
 
 * Win10VM: install nerd font
 * ├CURRENT┤ treemacs?
