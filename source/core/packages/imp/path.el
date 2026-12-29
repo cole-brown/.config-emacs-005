@@ -517,19 +517,10 @@ PATH should be an absolute path string."
                                      root)))
          (path (imp--path-validate path))
          (root (file-name-as-directory (imp-path root)))
-         (path (imp-path path))
-         (path-relative (replace-regexp-in-string root "" path :fixedcase :literal)))
-    ;; End up with the same thing? Not a relative path - signal error?
-    (if (string= path-relative path)
-        (imp--path-error 'imp-path-relative
-                         '("PATH is not relative to ROOT!\n"
-                           "  PATH: %S\n"
-                           "  ROOT: %S\n"
-                           "---> result:    %s")
-                         path
-                         root
-                         path-relative)
-      path-relative)))
+         (path (imp-path path)))
+    (unless (string-prefix-p root path)
+      (imp--path-error 'imp-path-relative "%S is outside root %S" path root))
+    (string-remove-prefix root path)))
 ;; (imp-path-relative 'imp:/path (imp-path (imp-path-current-dir) "path/to/thing"))
 ;; (imp-path-relative (imp-path-current-dir) (imp-path (imp-path-current-dir) "path/to/thing"))
 ;; (imp-path-relative nil (imp-path (imp-path-current-dir) "path/to/thing"))

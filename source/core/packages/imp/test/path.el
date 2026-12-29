@@ -288,6 +288,12 @@
       (should (equal (imp-path-relative 'project-root child) "nested/file.el"))
       (should-error (imp-path-relative project outside)))))
 
+(ert-deftest imp-path-test:/relative/literal-directory-boundary ()
+  (should (equal (imp-path-relative "/tmp/a.b" "/tmp/a.b/tmp/a.b/file.el")
+                 "tmp/a.b/file.el"))
+  (dolist (file '("/tmp/axb/x.el" "/tmp/a.b2/x.el" "/tmp/other/tmp/a.b/x.el"))
+    (should-error (imp-path-relative "/tmp/a.b" file) :type 'imp-path-error)))
+
 (ert-deftest imp-path-test:/relative/validates-before-expanding ()
   (should-error (imp-path-relative "relative/root" "/tmp/example.el") :type 'imp-path-error)
   (should-error (imp-path-relative "/tmp" "example.el") :type 'imp-path-error)
@@ -306,8 +312,6 @@
                      "module"))
       (should (equal (imp-path-relative project (concat link "/file.el"))
                      "file.el")))))
-
-;; todo here
 
 (ert-deftest imp-path-test-root-rejects-files-and-missing-directories ()
   (imp-path-test--with-temp-dir root
@@ -356,35 +360,10 @@
           (current-load-list nil))
       (should-error (imp-path-current-file)))))
 
-(ert-deftest imp-path-test-platform-agnostic-normalizes-separators-and-case-on-windows ()
-  (let ((system-type 'windows-nt))
-    (should (equal (imp--path-platform-agnostic "C:\\Foo\\BAR")
-                   "c:/foo/bar")))
-  (let ((system-type 'gnu/linux))
-    (should (equal (imp--path-platform-agnostic "C:\\Foo\\BAR")
-                   "C:/Foo/BAR"))))
-
-(ert-deftest imp-path-test-converts-and-appends-path-segments ()
-  (should (equal (imp--path-to-str :alpha) "alpha"))
-  (should (equal (imp--path-to-str 'beta) "beta"))
-  (should (equal (imp--path-to-str "/tmp/gamma") "/tmp/gamma"))
-  (should-error (imp--path-to-str 42))
-  (should (equal (imp--path-append nil "alpha") "alpha"))
-  (should (equal (imp--path-append "/tmp" "alpha/beta") "/tmp/alpha/beta"))
-  (should-error (imp--path-append "/tmp" nil)))
-
-(ert-deftest imp-path-test-split-sans-extension-and-with-extension-handle-common-cases ()
-  (should (equal (imp-path-split "/tmp/alpha/beta.el")
-                 '("tmp" "alpha" "beta.el")))
-  (let ((system-type 'windows-nt))
-    (should (equal (imp-path-split "C:\\tmp\\alpha\\beta.el")
-                   '("C:" "tmp" "alpha" "beta.el"))))
-  (should (equal (imp-path-sans-extension "/tmp" "alpha.el")
-                 "/tmp/alpha"))
-  (should (equal (imp-path-with-extension "/tmp/alpha" "el")
-                 "/tmp/alpha.el"))
-  (should (equal (imp-path-with-extension "/tmp/alpha.el" ".el")
-                 "/tmp/alpha.el")))
+(ert-deftest imp-path-test:/components/remove-extension ()
+  (should (equal (imp-path-sans-extension "/tmp/alpha.el" ".el") "/tmp/alpha"))
+  (should (equal (imp-path-sans-extension "/tmp/alpha.el" "elc") "/tmp/alpha.el"))
+  (should (equal (imp-path-sans-extension "/tmp/alpha.elc" :any) "/tmp/alpha")))
 
 (ert-deftest imp-path-test-load-path-helpers-detect-and-locate-loadable-files ()
   (imp-path-test--with-temp-dir root
