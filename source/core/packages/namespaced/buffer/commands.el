@@ -225,4 +225,4 @@ Borrowed from Doom's `doom/toggle-narrow-buffer' in \"core/autoload/ui.el\"."
 ;;------------------------------------------------------------------------------
 ;; The End.
 ;;------------------------------------------------------------------------------
-(imp-provide buffer commands)
+(provide 'buffer:/commands)

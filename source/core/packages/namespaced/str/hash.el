@@ -161,4 +161,4 @@ Finally, it join prefixes string and inputs hash string with
 ;;------------------------------------------------------------------------------
 ;; The End.
 ;;------------------------------------------------------------------------------
-(imp-provide str hash)
+(provide 'str:/hash)

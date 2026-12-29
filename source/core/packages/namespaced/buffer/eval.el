@@ -37,4 +37,4 @@ and `defcustom' forms reset to their default values."
 ;;------------------------------------------------------------------------------
 ;; The End.
 ;;------------------------------------------------------------------------------
-(imp-provide buffer eval)
+(provide 'buffer:/eval)

@@ -402,4 +402,4 @@ Add to `whitespace-enable-predicate' via `add-function'."
 ;;------------------------------------------------------------------------------
 ;; The End.
 ;;------------------------------------------------------------------------------
-(imp-provide user config whitespace)
+(provide 'user:/config/whitespace)

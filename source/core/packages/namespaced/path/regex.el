@@ -388,4 +388,4 @@ paths will be absolute. Else returned paths will be relative to ROOT."
 ;;------------------------------------------------------------------------------
 ;; The End.
 ;;------------------------------------------------------------------------------
-(imp-provide path regex)
+(provide 'path:/regex)

@@ -51,4 +51,4 @@ Result depends on syntax table's comment character."
 ;;------------------------------------------------------------------------------
 ;; The End.
 ;;------------------------------------------------------------------------------
-(imp-provide buffer point)
+(provide 'buffer:/point)

@@ -82,4 +82,4 @@ running, nil if absent, or :other if the TCP check is inconclusive.")
 ;;------------------------------------------------------------------------------
 ;; The End!
 ;;------------------------------------------------------------------------------
-(imp-provide emacs-server)
+(provide 'emacs-server)

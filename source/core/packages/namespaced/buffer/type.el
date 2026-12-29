@@ -457,4 +457,4 @@ Originally Doom's `doom-fallback-buffer' in \"core/autoload/buffers.el\"."
 ;;------------------------------------------------------------------------------
 ;; The End.
 ;;------------------------------------------------------------------------------
-(imp-provide buffer type)
+(provide 'buffer:/type)

@@ -818,4 +818,4 @@ Will only upgrade the first MAX if MAX is numberp or can be converted by
 ;;------------------------------------------------------------------------------
 ;; The End.
 ;;------------------------------------------------------------------------------
-(imp-provide package upgrade command)
+(provide 'package:/upgrade/command)

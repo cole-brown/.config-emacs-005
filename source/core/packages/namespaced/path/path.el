@@ -1422,4 +1422,4 @@ Original from Doom's `doom--sudo-file-path' in \"core/autoload/files.el\"."
 ;;------------------------------------------------------------------------------
 ;; The End.
 ;;------------------------------------------------------------------------------
-(imp-provide path path)
+(provide 'path:/path)

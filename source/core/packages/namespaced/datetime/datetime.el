@@ -235,4 +235,4 @@ Return a \"Lisp Calendrical Information\" list, which see `decode-time'."
 ;;------------------------------------------------------------------------------
 ;; The End.
 ;;------------------------------------------------------------------------------
-(imp-provide datetime datetime)
+(provide 'datetime:/datetime)

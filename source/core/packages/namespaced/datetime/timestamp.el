@@ -116,4 +116,4 @@ Timestamp is of current time and is inserted into current buffer at point."
 ;;------------------------------------------------------------------------------
 ;; The End.
 ;;------------------------------------------------------------------------------
-(imp-provide datetime timestamp)
+(provide 'datetime:/timestamp)

@@ -306,4 +306,4 @@ See: http://www.catb.org/jargon/html/M/metasyntactic-variable.html")
 ;;------------------------------------------------------------------------------
 ;; The End.
 ;;------------------------------------------------------------------------------
-(imp-provide user config languages common)
+(provide 'user:/config/languages/common)

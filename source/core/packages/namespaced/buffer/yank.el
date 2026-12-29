@@ -148,4 +148,4 @@ Will use `consult-yank-from-kill-ring' if `consult' is a feature."
 ;;------------------------------------------------------------------------------
 ;; The End.
 ;;------------------------------------------------------------------------------
-(imp-provide buffer:/yank)
+(provide 'buffer:/yank)

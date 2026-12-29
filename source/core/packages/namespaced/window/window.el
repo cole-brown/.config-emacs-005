@@ -71,4 +71,4 @@ If WINDOW-LIST is nil, use function `window-list' instead."
 ;;------------------------------------------------------------------------------
 ;; The End.
 ;;------------------------------------------------------------------------------
-(imp-provide window window)
+(provide 'window:/window)

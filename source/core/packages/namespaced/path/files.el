@@ -579,4 +579,4 @@ On loan from Doom's `doom-project-find-file' in \"core/autoload/projects.el\"."
 ;;------------------------------------------------------------------------------
 ;; The End.
 ;;------------------------------------------------------------------------------
-(imp-provide path files)
+(provide 'path:/files)

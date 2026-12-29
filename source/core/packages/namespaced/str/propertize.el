@@ -121,4 +121,4 @@ If APPEND is non-nil, append FACE to the end of the face list instead."
 ;;------------------------------------------------------------------------------
 ;; The End.
 ;;------------------------------------------------------------------------------
-(imp-provide str propertize)
+(provide 'str:/propertize)

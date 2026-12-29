@@ -269,4 +269,4 @@ VALIDITY function is for validating alist keys."
 ;;------------------------------------------------------------------------------
 ;; The End.
 ;;------------------------------------------------------------------------------
-(imp-provide alist type types)
+(provide 'alist:/type/types)

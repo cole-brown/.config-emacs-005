@@ -1558,4 +1558,4 @@ Each TUPLES parameter should be a list of '(symbol value safe) tuples.
 ;;------------------------------------------------------------------------------
 ;; The End.
 ;;------------------------------------------------------------------------------
-(imp-provide dlv dlv)
+(provide 'dlv:/dlv)

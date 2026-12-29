@@ -376,4 +376,4 @@ evil's replace state backspace 'undo' functionality."
 ;;------------------------------------------------------------------------------
 ;; The End.
 ;;------------------------------------------------------------------------------
-(imp-provide buffer manage)
+(provide 'buffer:/manage)

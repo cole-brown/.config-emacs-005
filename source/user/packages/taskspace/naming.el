@@ -242,4 +242,4 @@ Return the requested PART. PART can be one of: 'date 'number 'description"
 ;;------------------------------------------------------------------------------
 ;; The End.
 ;;------------------------------------------------------------------------------
-(imp-provide taskspace:/naming)
+(provide 'taskspace:/naming)

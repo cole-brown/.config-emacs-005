@@ -105,4 +105,4 @@ FUNC should be a function that returns a string and should have parameters:
 ;;------------------------------------------------------------------------------
 ;; The End.
 ;;------------------------------------------------------------------------------
-(imp-provide str buffer)
+(provide 'str:/buffer)

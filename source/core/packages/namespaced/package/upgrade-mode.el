@@ -593,4 +593,4 @@ https://www.gnu.org/software/emacs/manual/html_node/elisp/Basic-Major-Modes.html
 ;;------------------------------------------------------------------------------
 ;; The End.
 ;;------------------------------------------------------------------------------
-(imp-provide package upgrade mode)
+(provide 'package:/upgrade/mode)

@@ -38,4 +38,4 @@ Save mark, excursion, and restriction before widening buffer and executing BODY.
 ;;------------------------------------------------------------------------------
 ;; The End.
 ;;------------------------------------------------------------------------------
-(imp-provide buffer narrow)
+(provide 'buffer:/narrow)

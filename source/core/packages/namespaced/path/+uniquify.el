@@ -1201,4 +1201,4 @@ not recognized as `path:uniquify' custom styles."
 ;;------------------------------------------------------------------------------
 ;; The End.
 ;;------------------------------------------------------------------------------
-(imp-provide path +uniquify)
+(provide 'path:/+uniquify)

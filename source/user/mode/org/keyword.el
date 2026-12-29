@@ -404,4 +404,4 @@ The `org-todo-keyword-faces' line must be at the top of the file to work."
 ;;------------------------------------------------------------------------------
 ;; The End.
 ;;------------------------------------------------------------------------------
-(imp-provide user mode org keyword)
+(provide 'user:/mode/org/keyword)

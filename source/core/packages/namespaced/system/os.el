@@ -86,4 +86,4 @@ If ERROR? is non-nil, signal an error instead of returning nil."
 ;;------------------------------------------------------------------------------
 ;; The End.
 ;;------------------------------------------------------------------------------
-(imp-provide system os)
+(provide 'system:/os)

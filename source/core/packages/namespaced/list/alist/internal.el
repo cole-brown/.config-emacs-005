@@ -153,4 +153,4 @@ ARGS will be passed to `format' with the finalized message string."
 ;;------------------------------------------------------------------------------
 ;; The End.
 ;;------------------------------------------------------------------------------
-(imp-provide alist internal)
+(provide 'alist:/internal)

@@ -265,4 +265,4 @@ the input. Does not copy the keys/values (not a deep copy)."
 ;;------------------------------------------------------------------------------
 ;; The End.
 ;;------------------------------------------------------------------------------
-(imp-provide alist generic)
+(provide 'alist:/generic)

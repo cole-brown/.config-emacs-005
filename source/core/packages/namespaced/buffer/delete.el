@@ -32,4 +32,4 @@ Kill characters forward until encountering the end of a word."
 ;;------------------------------------------------------------------------------
 ;; The End.
 ;;------------------------------------------------------------------------------
-(imp-provide buffer delete)
+(provide 'buffer:/delete)

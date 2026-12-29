@@ -354,7 +354,7 @@ Returns assoc value if found (key's full entry in SETTINGS alist)."
 (defun taskspace-group-dlv (group directory)
   "Create a directory-local-variable for GROUP and DIRECTORY.
 This sets the automatic group for that dir (and sub-dirs) to GROUP."
-  (if (imp-provided? :dlv)
+  (if (featurep 'dlv)
       (dlv:set directory
                nil ;; global mode
                (list 'taskspace--dlv-group
@@ -551,4 +551,4 @@ It should only be set via `taskspace-group-dlv'")
 ;;------------------------------------------------------------------------------
 ;; The End.
 ;;------------------------------------------------------------------------------
-(imp-provide taskspace:/group)
+(provide 'taskspace:/group)
