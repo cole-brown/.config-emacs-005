@@ -7136,8 +7136,166 @@ CLOSED: [2026-12-17 Thu 21:45]
 Add it to my init?
   - warn w/ line to add to .bashrc if env var not present?
 
+* ├DONE───┤ imp: fix/improve the imp statistics mode
+CLOSED: [2026-12-18 Fri 15:17]
+:LOGBOOK:
+- State "├DONE───┤"  from "├CURRENT┤"  [2026-12-18 Fri 15:17]
+- State "├CURRENT┤"  from              [2026-12-18 Fri 15:07]
+:END:
+
+** ├DONE───┤ fix display bugs
+CLOSED: [2026-12-18 Fri 15:08]
+:LOGBOOK:
+- State "├DONE───┤"  from              [2026-12-18 Fri 15:08]
+:END:
+
+** ├DONE───┤ Add number of failures to the total box if failures
+CLOSED: [2026-12-18 Fri 15:15]
+:LOGBOOK:
+- State "├DONE───┤"  from              [2026-12-18 Fri 15:15]
+:END:
+
+```
+┌───────┬──────────────────┐
+│ total │   1.6764 seconds │
+└───────┴──────────────────┘
+```
+
+```
+┌──────────┬──────────────────┐
+│ total    │   1.6764 seconds │
+│ FAILURES │  37              |
+└──────────┴──────────────────┘
+```
+
+** ├KILLED─┤ and then?
+CLOSED: [2026-12-18 Fri 15:17]
+:LOGBOOK:
+- State "├KILLED─┤"  from              [2026-12-18 Fri 15:17]
+:END:
+
+Add more statistics?
+
+Add expand/contract toggles like magit has?
+
+Eh... KISS for now.
+
+
 * -- U R HERE --
 <<here>>
+* package: agent-shell
+
+https://github.com/xenodium/agent-shell#codex
+
+
+* ├CURRENT┤ imp: KISS the rest of the files
+:LOGBOOK:
+- State "├CURRENT┤"  from              [2026-12-28 Mon 18:17]
+:END:
+
+Do we use it?
+Do we need it?
+Can it be much simpler?
+
+** ├DONE───┤ review & report
+CLOSED: [2026-12-28 Mon 18:40]
+:LOGBOOK:
+- State "├DONE───┤"  from "├CURRENT┤"  [2026-12-28 Mon 18:40]
+- State "├CURRENT┤"  from              [2026-12-28 Mon 18:20]
+:END:
+
+prompt:
+#+begin_quote
+Review `imp` code at `source/core/packages/imp/*.el`.
+Review how `imp` is used during init.
+
+I want to reduce/simplify the code; I wrote it complex with too many features and didn't like the increasing amount of corner cases and unused features.
+I want the code to be easier to reason about.
+I may have written abstractions that make the code harder to read for elisp experts?
+
+NOTES:
+  - imp code should not require anything other than the standard elisp that comes with Emacs 31.
+  - I don't want much to be evaluated during macro expansion.
+  - A new goal of imp is to make it easy to stop using imp.
+    - eg: Replacing all your `imp` calls with their macro expansions, then replacing the imp function calls with their result.
+
+We did this for `imp/path.el` recently (see commits `287fdbc^..e218b8e`).
+
+Report your findings and include a list/table orginized by file.
+#+end_quote
+
+** ├DONE───┤ edit revied doc
+CLOSED: [2026-12-28 Mon 19:30]
+:LOGBOOK:
+- State "├DONE───┤"  from "├CURRENT┤"  [2026-12-28 Mon 19:30]
+- State "├CURRENT┤"  from              [2026-12-28 Mon 18:40]
+:END:
+
+*** ├DONE───┤ Update keyword usage section
+CLOSED: [2026-12-28 Mon 18:45]
+:LOGBOOK:
+- State "├DONE───┤"  from              [2026-12-28 Mon 18:45]
+:END:
+
+Current:
+#+begin_quote
+| Keyword                  |                     Usage | Recommendation                      |
+|--------------------------|--------------------------:|-------------------------------------|
+| `:path`                  |                         4 | Keep                                |
+| `:root`                  |                         2 | Keep or make registration explicit  |
+| `:after`                 |            3 declarations | Replace with `with-eval-after-load` |
+| `:mux`                   |    External configuration | Keep and simplify                   |
+| `:optional`              |    External configuration | Keep                                |
+| `:error`                 |                         0 | Remove                              |
+| `:if`                    |                         0 | Remove                              |
+| `:when`                  |                         0 | Remove                              |
+| `:unless`                |                         0 | Remove                              |
+| `:requires`              |                         0 | Remove                              |
+| `:disabled`              |                         0 | Remove                              |
+| `:multiplex`             |      0 in checked-in init | Prefer one spelling                 |
+| `:stats` / `:statistics` | Incomplete implementation | Remove                              |
+#+end_quote
+
+Want:
+#+begin_quote
+| Keyword                  |                     Usage | Recommendation      |
+|--------------------------+---------------------------+---------------------|
+| `:path`                  |                         4 | Keep                |
+| `:root`                  |                         2 | Keep                |
+| `:after`                 |            3 declarations | Keep                |
+| `:mux`                   |    External configuration | Keep and simplify   |
+| `:optional`              |    External configuration | Keep                |
+| `:error`                 |                         0 | Remove              |
+| `:if`                    |                         0 | Keep                |
+| `:when`                  |                         0 | Keep                |
+| `:unless`                |                         0 | Keep                |
+| `:requires`              |                         0 | Remove              |
+| `:disabled`              |                         0 | Keep                |
+| `:multiplex`             |      0 in checked-in init | Prefer one spelling |
+| `:stats` / `:statistics` | Incomplete implementation | Remove              |
+#+end_quote
+
+*** ├DONE───┤ argument parser
+CLOSED: [2026-12-28 Mon 18:58]
+:LOGBOOK:
+- State "├DONE───┤"  from              [2026-12-28 Mon 18:58]
+:END:
+
+prompt:
+#+begin_quote
+Section 2.A
+
+I agree that the current `use-package` based impl is too complex; your suggestion sounds good. I just want to add:
+
+It should be easy to add/remove keywords as needed in the future.
+
+Let's try requiring values for keys.
+
+If the documentation is wrong, correct it while implementing.
+#+end_quote
+
+** implement it
+
 * Win10VM: install nerd font
 * ├CURRENT┤ treemacs?
 :LOGBOOK:
@@ -7172,14 +7330,6 @@ I think I had it in sn004.
 * fix C# LSP
 
 see if Intern GPT knows what's wrong
-
-* imp: fix/improve the imp statistics mode
-
-Add more statistics.
-
-Add expand/contract toggles like magit has?
-
-Add number of failures to the total box if failures.
 
 * imp: test everything
 
