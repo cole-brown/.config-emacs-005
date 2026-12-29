@@ -14,7 +14,7 @@ portion implements abstractions that init barely uses. The recent
 [`path.el`](../../source/core/packages/imp/path.el) refactoring is a good model
 for the rest of the package.
 
-The design goals are to use only standard Elisp shipped with Emacs 31, do
+The design goals are to use only standard Elisp shipped with Emacs 30.2, do
 little work during macro expansion, and make it easy to stop using `imp`.
 Ideally, a user can replace each macro with its expansion and then replace
 the remaining value-producing `imp` functions with their results or equivalent
@@ -55,21 +55,21 @@ configuration.
 
 ### Keyword usage
 
-| Keyword                  |                     Usage | Recommendation                      |
-|--------------------------|--------------------------:|-------------------------------------|
-| `:path`                  |                         4 | Keep                                |
-| `:root`                  |                         2 | Keep or make registration explicit  |
-| `:after`                 |            3 declarations | Replace with `with-eval-after-load` |
-| `:mux`                   |    External configuration | Keep and simplify                   |
-| `:optional`              |    External configuration | Keep                                |
-| `:error`                 |                         0 | Remove                              |
-| `:if`                    |                         0 | Remove                              |
-| `:when`                  |                         0 | Remove                              |
-| `:unless`                |                         0 | Remove                              |
-| `:requires`              |                         0 | Remove                              |
-| `:disabled`              |                         0 | Remove                              |
-| `:multiplex`             |      0 in checked-in init | Prefer one spelling                 |
-| `:stats` / `:statistics` | Incomplete implementation | Remove                              |
+| Keyword                  |                     Usage | Recommendation      |
+|--------------------------|--------------------------:|---------------------|
+| `:path`                  |                         4 | Keep                |
+| `:root`                  |                         2 | Keep                |
+| `:after`                 |            3 declarations | Keep                |
+| `:mux`                   |    External configuration | Keep and simplify   |
+| `:optional`              |    External configuration | Keep                |
+| `:error`                 |                         0 | Remove              |
+| `:if`                    |                         0 | Keep                |
+| `:when`                  |                         0 | Keep                |
+| `:unless`                |                         0 | Keep                |
+| `:requires`              |                         0 | Remove              |
+| `:disabled`              |                         0 | Keep                |
+| `:multiplex`             |      0 in checked-in init | Prefer one spelling |
+| `:stats` / `:statistics` | Incomplete implementation | Remove              |
 
 Commit `b8720ed` confirms that the external `secret.d` init uses multiplexing.
 The [caller-relative mux test](../../source/core/packages/imp/test/path-callers.el#L236)
@@ -129,11 +129,20 @@ Finding the implementation of a keyword requires understanding dynamically
 constructed function names, aliases, normalization conventions, processing
 order, merging rules and state propagation.
 
-The init callers give little reason to support an extensible keyword language.
-Replace the mechanism with one small syntax parser using `pcase`, or
-`cl-defmacro` with `&key` if explicit keyword values are acceptable.
+#### Proposed parser
 
-For example, requiring values would allow this spelling.
+Require exactly one explicit value per keyword. Start with a single pass
+over the keyword/value pairs in `load.el`, using `pcase` to handle each
+keyword. Keep the common case unchanged.
+
+```elisp
+(imp user:/config/undo)
+```
+
+Write flags with an explicit value, including `:root t`, `:optional t` and
+`:disabled t`. Both [`namespaced`](../../init.el#L139) and
+[`secret.d`](../../init.el#L221) currently use bare `:root`. Use `:root t`
+to register the first segment of the feature name as the root.
 
 ```elisp
 (imp namespaced
@@ -142,8 +151,26 @@ For example, requiring values would allow this spelling.
                   "source/core/packages/namespaced/init.el"))
 ```
 
-If bare flags are preferable, a simple loop that consumes arguments is
-sufficient. The current parser already has several corner cases.
+Make adding or removing a keyword a local change. Keep its syntax checks
+and handling together in one branch, with a matching docstring entry and
+focused tests. Avoid a separate keyword registry, configurable processing
+order, and handler names constructed at runtime.
+
+During expansion, check the syntax and emit code. Leave caller expressions,
+root lookup and file access until runtime. Report unknown keywords and
+missing values directly, distinguishing an omitted value from an explicit
+`nil`. Reject duplicate `:root` and `:path` values with a clear error. Preserve
+the repeated `:after` declarations in
+[Zenburn](../../source/user/config/theme/zenburn/init.el#L86), where both
+dependencies must load.
+
+#### Documentation and migration
+
+Update the `imp` docstring, examples, callers and tests alongside the parser.
+Check each retained keyword against the implementation and correct any
+discrepancies. In particular, document when guards run relative to `:after`
+and what each explicit value means. The current parser has several corner
+cases to address.
 
 - Repeating `:root` produces a `wrong-type-argument sequencep` error.
 - `:requires` silently skips the declaration despite documenting assertion-like behavior.
@@ -151,9 +178,15 @@ sufficient. The current parser already has several corner cases.
 - The `:stats` alias exists despite its implementation being commented out.
 - `:path root` means something different from evaluating a variable named `root`.
 
-Reducing the accepted syntax eliminates these cases.
+Use the [keyword usage table](#keyword-usage) to decide which cases to
+retain and test. Include the external `secret.d` configuration in the
+migration plan because its mux declaration may still use a bare `:optional`.
 
 ### B. The feature tree duplicates Emacs's feature registry
+
+**Decision.** Remove `imp-features` and `tree.el`. Use Emacs's `provide` and
+`featurep` as the sole way to register and check features. Keep `imp-roots`
+for path resolution.
 
 [`tree.el`](../../source/core/packages/imp/tree.el),
 [`feature.el`](../../source/core/packages/imp/feature.el) and
@@ -184,15 +217,22 @@ encountered in the static init traversal. All had a corresponding earlier
 explicit provide. I found no need for implicit parent availability in the
 checked-in configuration.
 
-Use Emacs's `features` exclusively. This intentionally changes the
-[imp-only assertion behavior](../../source/core/packages/imp/test/feature.el#L23)
-covered by the current tests.
+During implementation, replace the
+[imp-only assertion test](../../source/core/packages/imp/test/feature.el#L23)
+with a regression test for exact feature checks. After providing
+`example:/child`, an assertion for the child should pass. An assertion for
+`example` should fail until the parent is explicitly provided.
 
 If a hierarchical feature browser becomes useful, derive the hierarchy from
 feature names when displaying it. Maintaining it during every startup is
 unnecessary.
 
 ### C. Feature normalization does too many different jobs
+
+**Decision.** Simplify feature handling around the forms used by the
+checked-in init. A feature has one literal Emacs symbol as its name.
+Registering a root changes where `imp` looks for files. It should never
+change which symbol `provide` registers or `featurep` checks.
 
 The same [normalization machinery](../../source/core/packages/imp/feature.el#L106)
 handles all of the following.
@@ -211,22 +251,38 @@ This makes feature identity dependent on runtime state. I confirmed that
 `(imp-feature-normalize 'example:/child)` can return either `example:/child`
 or `example/child` depending on whether `example` has a registered root.
 
-**A feature's name should be its literal Emacs symbol. Root registration
-should only affect file resolution.**
+#### What init actually needs
 
-These are already valid Emacs feature names.
+| Operation                    | Observed usage                                                                          | Proposed handling                                                                                                |
+|------------------------------|-----------------------------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------|
+| Load a file                  | 89 rooted symbols, 24 `./` symbols, 10 `"./…"` strings and 2 plain symbols with `:path` | Interpret these forms in the path resolver. Preserve the file's own choice of provided feature.                  |
+| Check a dependency           | All 78 `imp-feature-assert` calls pass one quoted symbol                                | Pass the symbol directly to `featurep`.                                                                          |
+| Provide a feature            | 28 `imp-provide` calls pass one symbol and 72 pass two to four literal segments         | Keep single symbols verbatim. Convert the multi-argument calls to their existing feature names during migration. |
+| Derive a feature from a file | All 23 `imp-provide-from-root` calls use `user`                                         | Build `user:/…` from the root and relative filename without the extension.                                       |
 
-```elisp
-'buffer:/region
-'user:/config/undo
-'taskspace:/group
-```
+Check the resulting names before migrating the multi-argument calls.
+For example, [`(imp-provide buffer region)`](../../source/core/packages/namespaced/buffer/region.el#L157)
+provides `buffer:/region`. With the roots registered by the checked-in init,
+[`(imp-provide art box)`](../../source/user/art/box.el#L562) provides
+`art/box` because `art` has no registered root. Inserting `:/` everywhere
+would silently rename that feature.
 
-Stop silently removing characters from names. Invalid syntax can signal an
-error. Silent normalization can make different inputs unexpectedly refer to
-the same feature.
+Handle the remaining special cases at their callers. Use `(featurep 'dlv)`
+for [Taskspace's `(imp-provided? :dlv)`](../../source/user/packages/taskspace/group.el#L357).
+Removing the redundant `imp-timing` wrappers in
+[Namespaced](../../source/core/packages/namespaced/init.el#L27) and
+[Org](../../source/user/mode/org/init.el#L24) also eliminates the special
+timing labels `:namespaced` and `'(user mode org)`.
+
+Once those callers are migrated, drop recursive flattening, automatic
+unquoting and punctuation stripping. Reject unsupported syntax explicitly
+so distinct names stay distinct.
 
 ### D. `imp-provide` is surprisingly dynamic
+
+**Decision.** Delete `imp-provide` and `imp--provide-parse`. Use Emacs's
+`provide` directly for literal feature names. Keep `imp-provide-from-root`
+for files that derive their feature name from their location.
 
 [`imp--provide-parse`](../../source/core/packages/imp/provide.el#L34) checks
 whether symbols are bound, retrieves variable values, calls functions and
@@ -242,12 +298,19 @@ evaluates arbitrary forms. I reproduced this behavior.
 This happens at runtime. A declaration's meaning can change when an unrelated
 package defines a variable.
 
-Use `(provide 'user:/config/undo-tree)` directly, or make
-`(imp-provide user:/config/undo-tree)` expand to exactly that. The multi-argument
-spelling could be retained temporarily as migration syntax.
+Migrate all 100 calls in the checked-in init chain and the calls in `imp`
+itself before deleting the macro. Preserve the exact feature names identified
+in section 2.C, including the distinction between `:/` and `/`.
 
-`imp-provide-from-root` is a useful convenience. Reduce it to an expansion
-resembling the following.
+| Current declaration | Replacement |
+|---|---|
+| `(imp-provide taskspace)` | `(provide 'taskspace)` |
+| `(imp-provide user config undo-tree)` | `(provide 'user:/config/undo-tree)` |
+| `(imp-provide art box)` | `(provide 'art/box)` |
+
+Have `imp-provide-from-root` expand directly to `provide` with a runtime
+function that computes the feature name. For example, the proposed expansion
+of `(imp-provide-from-root user)` is
 
 ```elisp
 (provide (imp-feature-from-file 'user load-file-name))
@@ -444,7 +507,9 @@ make the lifetime of timing state much easier to reason about.
 - Replace the custom font-lock keyword constructor with ordinary font-lock entries.
 - Remove commented-out statistics implementations.
 - Remove skip reporting for already-provided features if that behavior remains unsupported.
-- Consider removing explicit inner `imp-timing` wrappers where the enclosing `imp` load already supplies sufficient timing information.
+- Remove redundant inner `imp-timing` wrappers where the enclosing `imp` load
+  already times the file. Keep the [outer startup timer](../../init.el#L98)
+  to measure the full init sequence.
 
 Keep the `use-package` integration isolated. Its advice on `display-warning`
 and dependency on internal statistics details make it the part most likely to
@@ -468,7 +533,7 @@ All files below are in [`source/core/packages/imp/`](../../source/core/packages/
 | [package.el](../../source/core/packages/imp/package.el) | 202 | **Split responsibilities** | Keep the `use-package` timing integration independently. Replace `imp-eval-after` with standard Elisp at its single caller. |
 | [parser.el](../../source/core/packages/imp/parser.el) | 305 | **Delete** | Most of the parser exists to support the generic keyword architecture. Move the few necessary syntax checks into `load.el`. |
 | [path.el](../../source/core/packages/imp/path.el) | 550 | **Keep and refine** | Good macro-expansion model. Simplify root storage and feature resolution after removing the feature tree. Fix relative-path matching. |
-| [provide.el](../../source/core/packages/imp/provide.el) | 150 | **Rewrite** | Emit ordinary `provide` forms. Remove runtime interpretation of literal feature names, the second registry and broad unprovide behavior. |
+| [provide.el](../../source/core/packages/imp/provide.el) | 150 | **Rewrite** | Delete `imp-provide` and use `provide` directly. Keep `imp-provide-from-root`. Remove the second registry and broad unprovide behavior. |
 | [settings.el](../../source/core/packages/imp/settings.el) | 223 | **Reduce or distribute** | Remove parser customization, unused options, keyword ordering and merge configuration. Keep meaningful user-facing timing and debug settings near their implementations. |
 | [test.el](../../source/core/packages/imp/test.el) | 544 | **Delete** | Legacy test loader, outside the startup chain. References removed helpers, contains free variables and resolves paths during expansion. Current ERT tests provide a better approach. |
 | [timing.el](../../source/core/packages/imp/timing.el) | 1,116 | **Keep and split** | Preserve the statistics functionality. Simplify instrumentation and rendering, fix nested state management and avoid duplicated macro bodies. |
@@ -544,10 +609,9 @@ Keep using standard libraries where they make the implementation clearer.
 In particular, there's no reason to avoid `cl-lib` simply to reduce dependency
 count. Remove `range` because its one meaningful use can be replaced directly.
 
-The installed Emacs was **30.2**, so execution under Emacs 31 remains
-unverified. I reviewed the checked-in init chain statically and tested `imp`
-independently, without executing the full personal init or external secret
-configuration.
+I tested `imp` independently on **Emacs 30.2** and reviewed the checked-in
+init chain statically, without executing the full personal init or external
+secret configuration.
 
 ### Existing tests
 
@@ -626,7 +690,7 @@ Keep the public interface deliberately small.
 (imp-path-relative ...)
 
 ;; Features
-(imp-provide user:/config/undo-tree)
+(provide 'user:/config/undo-tree)
 (imp-provide-from-root user)
 (imp-feature-assert 'buffer:/region)
 
@@ -636,14 +700,12 @@ Keep the public interface deliberately small.
 (imp-timing-restart)
 ```
 
-Eventually, even `imp-provide` could disappear in favor of ordinary `provide`.
-
 ## 9. Recommended refactoring order
 
 | Priority | Work | Reason |
 |---|---|---|
 | 1 | Repair stale tests and add regression coverage | Establish a trustworthy baseline. |
-| 2 | Simplify feature identity and `imp-provide` | Remove dynamic interpretation of names and make feature identity predictable. |
+| 2 | Migrate literal feature names to `provide` and delete `imp-provide` | Preserve existing names and make feature identity predictable. |
 | 3 | Remove `imp-features` and `tree.el` | Eliminate the largest unnecessary abstraction. |
 | 4 | Replace the four deferred configuration sites with standard Elisp | Remove both dependency scheduling implementations. |
 | 5 | Rewrite the `imp` argument parser | Reduce the supported language to actual requirements. |
