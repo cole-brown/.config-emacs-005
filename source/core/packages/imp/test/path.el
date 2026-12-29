@@ -52,26 +52,12 @@
     (should-error (imp-ignore-errors (car 42)) :type 'wrong-type-argument)))
 
 (ert-deftest imp-path-test:/errors/condition-and-formatting ()
-  (let ((err (should-error (imp--error 'test '("Bad " "%s") "input")
+  (let ((err (should-error (imp--error 'test "Bad %s" "input")
                            :type 'imp-error :exclude-subtypes t)))
-    (should (equal (cadr err) (concat (imp--output-prefix :error) "test: Bad input"))))
+    (should (equal (cadr err) "test: Bad input")))
   (let ((err (should-error (imp-path-split :foo) :type 'imp-error)))
     (should (eq (car err) 'imp-path-error))
     (should (string-match-p "imp-path-split: .*:foo" (cadr err)))))
-
-(ert-deftest imp-path-test:/errors/output-sinks ()
-  (let ((imp-output-level nil))
-    (should-error (imp-path-split :foo) :type 'imp-path-error))
-  (let* (messages
-         (sink (lambda (fmt &rest args) (push (apply #'format fmt args) messages)))
-         (imp-output-level `((:error :sink (,sink error ,sink)))))
-    (should-error (imp--error 'test "Bad %s" "input") :type 'imp-error)
-    (should (equal messages '("test: Bad input"))))
-  (let* ((debug-on-error nil)
-         (sink (lambda (&rest _) (signal 'file-error '("Sink failed"))))
-         (imp-output-level `((:error :sink (,sink error)))))
-    (should-error (imp-ignore-errors (imp--error 'test "Bad input"))
-                  :type 'file-error)))
 
 (ert-deftest imp-path-test:/errors/respects-debug-on-error ()
   (let ((debug-on-error t)

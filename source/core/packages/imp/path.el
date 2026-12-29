@@ -43,11 +43,6 @@
 (defvar imp-roots nil
   "List of (ROOT DIRECTORY) entries registered by `imp-path-root-set'.")
 
-(defun imp--path-error (caller string &rest args)
-  "Signal `imp-path-error' with CALLER, STRING and ARGS formatted by `imp--output'."
-  (imp--output :error caller string args 'imp-path-error))
-
-
 (defun imp--path-validate (path)
   "Return PATH if absolute, otherwise signal `imp-path-error'."
   (unless (and (stringp path) (file-name-absolute-p path))
