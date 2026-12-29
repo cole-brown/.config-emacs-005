@@ -14,6 +14,7 @@
   (imp-path-test--load "parser.el")
   (imp-path-test--load "tree.el")
   (imp-path-test--load "provide.el")
+  (imp-path-test--load "timing-mode.el")
   (imp-path-test--load "timing.el")
   (imp-path-test--load "load.el")
   (imp-path-test--load "mux.el"))
@@ -257,12 +258,9 @@
           (imp-timing-buffer-show-auto? nil)
           (imp--timing-indent 2))
       (imp-timing-skip-optional-dne 'secret/mux "missing.el")
-      (imp-timing-skip-already-provided 'example "example.el")
       (should (equal (buffer-string)
                      "│ ├─skip: secret/mux
-│ │ └─reason: optional file does not exist: missing.el
-│ ├─skip: example
-│ │ └─reason: feature already provided")))))
+│ │ └─reason: optional file does not exist: missing.el")))))
 
 (ert-deftest imp-path-test:/load/after-preserves-lexical-path ()
   (imp-path-test--with-temp-dir root

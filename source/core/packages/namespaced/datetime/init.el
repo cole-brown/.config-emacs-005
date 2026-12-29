@@ -30,13 +30,9 @@
 ;; Load our sub-module thingies.
 ;;------------------------------------------------------------------------------
 
-(imp-timing
-    'datetime
-    (imp-path-current-file)
-
-  (imp ./datetime)
-  (imp ./format)
-  (imp ./timestamp))
+(imp ./datetime)
+(imp ./format)
+(imp ./timestamp)
 
 ;;------------------------------------------------------------------------------
 ;; The End.

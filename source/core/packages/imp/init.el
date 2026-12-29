@@ -45,7 +45,6 @@
 (require 'cl-lib)
 (require 'seq)
 (require 'rx)
-(require 'range)
 
 
 ;;------------------------------------------------------------------------------
@@ -159,6 +158,7 @@ For example:
   (imp--init-load "feature")
   (imp--init-load "path")
   (imp--init-load "mux")
+  (imp--init-load "timing-mode")
   (imp--init-load "timing")
   (imp--init-load "provide")
   (imp--init-load "load")

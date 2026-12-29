@@ -42,24 +42,17 @@
 ;; Load files.
 ;;------------------------------------------------------------------------------
 
-(imp-timing
-    'str
-    (imp-path-current-file)
+(imp str:/normalize)
+(imp str:/regex)
+(imp str:/buffer)
+(imp str:/string)
+(imp str:/propertize)
+(imp str:/random)      ; requires 'str:/string'
+(imp str:/hash)        ; requires 'str:/normalize', 'str:/string'
+(imp str:/case)        ; requires 'str:/normalize', 'str:/string', 'str:/regex'
 
-  (imp str:/normalize)
-  (imp str:/regex)
-  (imp str:/buffer)
-  (imp str:/string)
-  (imp str:/propertize)
-  (imp str:/random)      ; requires 'str:/string'
-  (imp str:/hash)        ; requires 'str:/normalize', 'str:/string'
-  (imp str:/case)        ; requires 'str:/normalize', 'str:/string', 'str:/regex'
-
-  ;; Waits for `hydra' to load.
-  (imp str:/+case-hydra) ; requires 'str:/normalize', 'str:/string', 'str:/regex'
-
-  ;; End load timing.
-  )
+;; Waits for `hydra' to load.
+(imp str:/+case-hydra) ; requires 'str:/normalize', 'str:/string', 'str:/regex'
 
 
 ;;------------------------------------------------------------------------------

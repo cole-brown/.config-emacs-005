@@ -27,7 +27,7 @@
 ;;     - For much nicer headline structure when headlines are collapsed.
 ;;
 ;; NOTE: Loader of this file is responsible for delaying until after both theme
-;; and org are loaded (eg `eval-after-load', `imp-eval-after').
+;; and org are loaded (see the two `:after' declarations in init.el).
 ;;
 ;;; Code:
 

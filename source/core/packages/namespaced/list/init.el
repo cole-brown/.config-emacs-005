@@ -21,22 +21,15 @@
 ;; Load Files
 ;;------------------------------------------------------------------------------
 
-(imp-timing
-    'list
-    (imp-path-current-file)
+;; Plain Old Lists
+;; TODO: move list funcs to a file here
+;; (imp ./list)
 
-  ;; Plain Old Lists
-  ;; TODO: move list funcs to a file here
-  ;; (imp ./list)
+;; Association Lists
+(imp ./alist/init) ; standalone
 
-  ;; Association Lists
-  (imp ./alist/init) ; standalone
-
-  ;; TODO: Property Lists
-  ;; (imp ./plist/init)
-
-  ;; End load timing.
-  )
+;; TODO: Property Lists
+;; (imp ./plist/init)
 
 
 ;;------------------------------------------------------------------------------

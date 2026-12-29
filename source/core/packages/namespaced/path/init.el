@@ -48,20 +48,13 @@
 ;; Load Files
 ;;------------------------------------------------------------------------------
 
-(imp-timing
-    'path
-    (imp-path-current-file)
-
-  (imp path:/path)      ; requires `str', `elisp:/functions'
-  (imp path:/files)     ; requires `path:/path'
-  (imp path:/dir)       ; requires `path:/path'
-  (imp path:/regex)     ; requires `list/alist:/type/string'
-  (imp path:/git)       ; requires `path:/path'
-  (imp path:/buffer)    ; requires `path:/path', `path:/git'
-  (imp path:/+uniquify) ; requires `path:/path', `path:/git', `path:/buffer'
-
-  ;; End load timing.
-  )
+(imp path:/path)      ; requires `str', `elisp:/functions'
+(imp path:/files)     ; requires `path:/path'
+(imp path:/dir)       ; requires `path:/path'
+(imp path:/regex)     ; requires `list/alist:/type/string'
+(imp path:/git)       ; requires `path:/path'
+(imp path:/buffer)    ; requires `path:/path', `path:/git'
+(imp path:/+uniquify) ; requires `path:/path', `path:/git', `path:/buffer'
 
 
 ;;------------------------------------------------------------------------------

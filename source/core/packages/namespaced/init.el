@@ -24,38 +24,33 @@
 ;; Load files.
 ;;------------------------------------------------------------------------------
 
-(imp-timing
-    :namespaced
-    (imp-path-current-file)
+;; Load all namespaced packages in proper order.
+;; They use each other.
 
-  ;; Load all namespaced packages in proper order.
-  ;; They use each other.
+;; Must be standalone:
+(imp "./elisp/init") ; TODO: refactor "elisp/dlv/*"
 
-  ;; Must be standalone:
-  (imp "./elisp/init") ; TODO: refactor "elisp/dlv/*"
+;; Incidentally standalone:
+(imp "./buffer/init")
+(imp "./color/init")
+(imp "./datetime/init")
+(imp "./list/init") ; contains `list', `alist', `plist'
+(imp "./unit/init")
+(imp "./window/init")
+(imp ./package/init)
+(imp ./output/init)
+(imp ./dlv/init)
+(imp ./emacs-server)
 
-  ;; Incidentally standalone:
-  (imp "./buffer/init")
-  (imp "./color/init")
-  (imp "./datetime/init")
-  (imp "./list/init") ; contains `list', `alist', `plist'
-  (imp "./unit/init")
-  (imp "./window/init")
-  (imp ./package/init)
-  (imp ./output/init)
-  (imp ./dlv/init)
-  (imp ./emacs-server)
+;; Require other namespaced libs:
+(imp "./str/init")   ; requires `elisp'
+(imp "./theme/init") ; requires `elisp', `str'
+(imp "./path/init")  ; requires `elisp', `str', `alist'
 
-  ;; Require other namespaced libs:
-  (imp "./str/init")   ; requires `elisp'
-  (imp "./theme/init") ; requires `elisp', `str'
-  (imp "./path/init")  ; requires `elisp', `str', `alist'
+(imp ./system/init)  ; requires `path'
 
-  (imp ./system/init)  ; requires `path'
-
-  ;; TODO: DLV!
-  ;; (imp ./dlv/init)
-  )
+;; TODO: DLV!
+;; (imp ./dlv/init)
 
 
 ;;------------------------------------------------------------------------------

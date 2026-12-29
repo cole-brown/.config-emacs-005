@@ -199,5 +199,38 @@
       (display-warning 'use-package "Cannot load example" :error)
       (should (equal (buffer-string) "│ └─FAILED Cannot load example")))))
 
+(ert-deftest imp-package-test:/timing/single-expansion ()
+  (let ((expansions 0))
+    (macroexpand-all '(imp-timing 'outer "file.el" (imp-test-count))
+                     (list (cons 'imp-test-count (lambda () (cl-incf expansions)))))
+    (should (= expansions 1))))
+
+(ert-deftest imp-package-test:/timing/restores-parent-on-error ()
+  (imp-package-test--with-tree
+    (let ((imp--timing-indent 0)
+          (imp--timing-feature-current nil))
+      (should
+       (eq (imp-timing 'outer "outer.el"
+             (imp-timing 'child "child.el"
+               (should (eq imp--timing-feature-current 'child))
+               (should (= imp--timing-indent 2)))
+             (should (eq imp--timing-feature-current 'outer))
+             (should-error (imp-timing 'broken "broken.el" (error "broken")))
+             (should (eq imp--timing-feature-current 'outer))
+             (should (= imp--timing-indent 1))
+             (should (zerop imp-timing-sum))
+             :result)
+           :result))
+      (should-error (imp-timing 'broken "broken.el" (error "broken")))
+      (should-not imp--timing-feature-current)
+      (should (zerop imp--timing-indent))
+      (should (string-prefix-p "loading outer...\n├─loading child..." (buffer-string))))))
+
+(ert-deftest imp-package-test:/timing/disabled ()
+  (let ((imp-timing-enabled? nil)
+        (calls 0))
+    (should (= (imp-timing 'test (error "unused path") (cl-incf calls)) 1))
+    (should (= calls 1))))
+
 (provide 'imp-package-timing-test)
 ;;; package-timing.el ends here

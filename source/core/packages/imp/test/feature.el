@@ -38,14 +38,5 @@
       (should-not (imp-feature? 'example:/missing))
       (should-error (imp-feature-assert 'example:/missing) :type 'imp-error))))
 
-(ert-deftest imp-feature-test:/eval-after/compiler-warning-guard ()
-  (let ((byte-compile-current-file "example.el")
-        (features features))
-    (should (eq (car (macroexpand-1 '(imp-eval-after imp-test-dependency (ignore))))
-                'with-no-warnings))
-    (provide 'imp-test-dependency)
-    (should (eq (car (macroexpand-1 '(imp-eval-after imp-test-dependency (ignore))))
-                'progn))))
-
 (provide 'imp-feature-test)
 ;;; feature.el ends here

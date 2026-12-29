@@ -31,14 +31,10 @@
 ;; Load our sub-module thingies.
 ;;------------------------------------------------------------------------------
 
-(imp-timing
-    'elisp
-    (imp-path-current-file)
-
-  (imp ./types)
-  (imp ./functions)
-  (imp ./predicates)
-  (imp ./test))
+(imp ./types)
+(imp ./functions)
+(imp ./predicates)
+(imp ./test)
 
 
 ;;------------------------------------------------------------------------------

@@ -27,14 +27,7 @@
 ;; Load files.
 ;;------------------------------------------------------------------------------
 
-(imp-timing
-    'system
-    (imp-path-current-file)
-
-  (imp system:/os) ; requires 'path'
-
-  ;; End load timing.
-  )
+(imp system:/os) ; requires 'path'
 
 
 ;;------------------------------------------------------------------------------

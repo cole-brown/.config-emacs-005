@@ -40,34 +40,30 @@
 ;; Load files.
 ;;------------------------------------------------------------------------------
 
-(imp-timing
-    'buffer
-    (imp-path-current-file)
+;;------------------------------
+;; Required
+;;------------------------------
 
-  ;;------------------------------
-  ;; Required
-  ;;------------------------------
+(imp buffer:/delete)
+(imp buffer:/region)
+(imp buffer:/narrow)
+(imp buffer:/type)   ; required `elisp:/functions' (listify)
+(imp buffer:/eval)
+(imp buffer:/manage) ; required `elisp:/functions' (flatten)
+(imp buffer:/name)
+(imp buffer:/point)
+(imp buffer:/line)   ; requires `buffer:/region'
+(imp buffer:/search) ; requires `buffer:/narrow'
+(imp buffer:/yank)
 
-  (imp buffer:/delete)
-  (imp buffer:/region)
-  (imp buffer:/narrow)
-  (imp buffer:/type)   ; required `elisp:/functions' (listify)
-  (imp buffer:/eval)
-  (imp buffer:/manage) ; required `elisp:/functions' (flatten)
-  (imp buffer:/name)
-  (imp buffer:/point)
-  (imp buffer:/line)   ; requires `buffer:/region'
-  (imp buffer:/search) ; requires `buffer:/narrow'
-  (imp buffer:/yank)
+;;------------------------------
+;; Optional
+;;------------------------------
 
-  ;;------------------------------
-  ;; Optional
-  ;;------------------------------
+(imp buffer:/commands)
 
-  (imp buffer:/commands)
-
-  (imp buffer:/line-hydra
-    :after hydra))
+(imp buffer:/line-hydra
+  :after hydra)
 
 
 ;;------------------------------------------------------------------------------

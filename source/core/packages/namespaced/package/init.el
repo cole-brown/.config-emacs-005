@@ -33,14 +33,10 @@
 ;; Load files.
 ;;------------------------------------------------------------------------------
 
-(imp-timing
-    'package
-    (imp-path-current-file)
-
-  (imp package:/upgrade/mode ; requires `rx'
-    :path "./upgrade-mode.el")
-  (imp package:/upgrade/command ; requires `rx', `package:/upgrade/mode'
-    :path "./upgrade-command.el"))
+(imp package:/upgrade/mode ; requires `rx'
+  :path "./upgrade-mode.el")
+(imp package:/upgrade/command ; requires `rx', `package:/upgrade/mode'
+  :path "./upgrade-command.el")
 
 
 ;;------------------------------------------------------------------------------

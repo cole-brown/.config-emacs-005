@@ -41,27 +41,20 @@
 ;; Load Files
 ;;------------------------------------------------------------------------------
 
-(imp-timing
-    'alist
-    (imp-path-current-file)
+(imp alist:/internal)
 
-  (imp alist:/internal)
+;;---
+;; General/Generic Alist Functionality
+;;---
+(imp alist:/type/types)
+(imp alist:/generic) ; requires `alist:/internal' and `alist:/type/types'
 
-  ;;---
-  ;; General/Generic Alist Functionality
-  ;;---
-  (imp alist:/type/types)
-  (imp alist:/generic) ; requires `alist:/internal' and `alist:/type/types'
-
-  ;;---
-  ;; Typed Alists
-  ;;---
-  (imp alist:/type/default) ; requires `alist:/internal' and `alist:/generic'
-  (imp alist:/type/keyword) ; requires `alist:/internal' and `alist:/generic'
-  (imp alist:/type/string)  ; requires `alist:/internal' and `alist:/generic'
-
-  ;; End load timing.
-  )
+;;---
+;; Typed Alists
+;;---
+(imp alist:/type/default) ; requires `alist:/internal' and `alist:/generic'
+(imp alist:/type/keyword) ; requires `alist:/internal' and `alist:/generic'
+(imp alist:/type/string)  ; requires `alist:/internal' and `alist:/generic'
 
 
 ;;------------------------------------------------------------------------------
