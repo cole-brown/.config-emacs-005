@@ -1,5 +1,7 @@
 # `imp` code review
 
+The feature branch for this work is `feature/imp-simplification`.
+
 Reviewed on 2026-12-28 at commit `173a792`. The review covers
 [`source/core/packages/imp/*.el`](../../source/core/packages/imp/),
 how [init.el](../../init.el) uses the package, and the recent path refactoring
