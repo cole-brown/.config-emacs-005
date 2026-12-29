@@ -10,28 +10,8 @@
 (require 'cl-lib)
 (require 'subr-x)
 
-(defvar imp-roots nil)
-(defvar imp-features nil)
-
-(defconst imp-path-test--dir
-  (file-name-directory (or load-file-name buffer-file-name)))
-
-(defconst imp-path-test--imp-dir
-  (expand-file-name ".." imp-path-test--dir))
-
-(defun imp-path-test--load (name)
-  "Load imp helper file NAME from the imp package directory."
-  (load (expand-file-name name imp-path-test--imp-dir) nil 'nomessage))
-
-(imp-path-test--load "settings")
-(imp-path-test--load "fundamental")
-(imp-path-test--load "output")
-(imp-path-test--load "error")
-(imp-path-test--load "debug")
-(imp-path-test--load "list")
-(imp-path-test--load "feature")
-(let (imp-roots)
-  (imp-path-test--load "path"))
+(load (expand-file-name "../init.el" (file-name-directory (or load-file-name buffer-file-name)))
+      nil 'nomessage)
 
 (defmacro imp-path-test--with-temp-dir (dir &rest body)
   "Bind DIR to a fresh temporary directory for BODY."

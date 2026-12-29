@@ -1,107 +1,23 @@
-;;; imp/feature.el --- imp feature tree, name normalization, etc -*- lexical-binding: t; -*-
-;;
-;; Author:     Cole Brown <https://github.com/cole-brown>
-;; Maintainer: Cole Brown <code@brown.dev>
-;; URL:        https://github.com/cole-brown/.config-emacs
-;; Created:    2020-10-28
-;; Timestamp:  2026-06-26
-;;
-;; These are not the GNU Emacs droids you're looking for.
-;; We can go about our business.
-;; Move along.
-;;
-;;; Commentary:
-;;
-;;                                 ──────────
-;; ╔════════════════════════════════════════════════════════════════════════╗
-;; ║                              Imp Features                              ║
-;; ╚════════════════════════════════════════════════════════════════════════╝
-;;                                   ──────
-;;           I imagine some horns, a tail... maybe an evil cackle?
-;;                                 ──────────
-;;
-;; - feature tree
-;; - feature name normalization
-;; - feature predicates
-;; - feature at path
-;;
+;;; imp/feature.el --- Check and provide exact Emacs features  -*- lexical-binding: t; -*-
+
 ;;; Code:
 
-(require 'rx)
+(defun imp-feature-assert (feature)
+  "Return FEATURE if provided, otherwise signal `imp-error' without loading it."
+  (unless (featurep feature)
+    (imp--error 'imp-feature-assert "Required feature is not loaded: %S" feature))
+  feature)
 
-;;------------------------------------------------------------------------------
-;; Feature Helpers
-;;------------------------------------------------------------------------------
+(defun imp-feature-from-file (root file)
+  "Return a ROOT:/name symbol for FILE relative to registered ROOT."
+  (let ((name (file-name-sans-extension (imp-path-relative root file))))
+    (intern (format "%s:/%s" root name))))
 
-(defun imp-feature-exists? (&rest feature)
-  "Check for list of FEATURES in the `imp-features' tree."
-  ;; When not `imp-features', always return `nil'.
-  (when imp-features
-    (not (null (imp--tree-contains? (imp-feature-split feature :symbols)
-                                    imp-features)))))
-;; (pp imp-features)
-;; (imp-feature-exists? 'imp)
-;; (imp-feature-exists? '(imp provide))
-;; (imp-feature-exists? '(imp (provide)))
-
-
-(defun imp-feature? (&rest feature)
-  "Check if FEATURE is provided by 'imp' or Emacs."
-  (or (imp-feature-exists? feature)
-      (featurep (imp-feature-normalize feature))))
-;; (imp-feature? 'which-key)
-;; (imp-feature? :which-key)
-;; (imp-feature? :imp)
-
-
-(defun imp-feature-assert (&rest feature)
-  "Return the normalized FEATURE symbol if already provided by imp or Emacs.
-Signal `imp-error' if missing.  This check never loads a file."
-  (let ((normalized (imp-feature-normalize feature)))
-    (if (apply #'imp-feature? feature)
-        normalized
-      (imp--error "imp-feature-assert"
-                  '("Required feature is not loaded: \n"
-                    "  feature:    %S\n"
-                    "  normalized: %S\n"
-                    "Check your order of providing/loading, "
-                    "or make sure it initializes its root and "
-                    "features with imp first.")
-                  feature
-                  (imp-feature-normalize feature)))))
-;; (imp-feature-assert 'which-key)
-;; (imp-feature-assert :which-key)
-;; (imp-feature-assert :imp)
-;; (imp-feature-assert :error)
-
-
-(defun imp--feature-count (&optional tree)
-  "Count features in TREE.
-
-TREE should be a list of lists and/or symbols.
-TREE should be a branch of `imp-features`.
-
-Return count of leaf nodes in TREE."
-  (cond ((null tree) 0)
-
-        ((not (consp tree)) 1)
-
-        (t
-         (+ (imp--feature-count (car tree))
-            (imp--feature-count (cdr tree))))))
-
-
-(defun imp-feature-count ()
-  "Count features in `imp-features`.
-
-Return count of leaf nodes."
-  (imp--feature-count imp-features))
-;; (imp-feature-count)
-
-
-;;------------------------------------------------------------------------------
-;; Normalization
-;;------------------------------------------------------------------------------
+(defmacro imp-provide-from-root (root)
+  "Provide the current file relative to the literal root symbol ROOT."
+  (unless (and root (symbolp root) (not (keywordp root)) (not (eq root t)))
+    (imp--error 'imp-provide-from-root "Expected a literal root symbol, got %S" root))
+  `(provide (imp-feature-from-file ',root (imp-path-current-file))))
 
 (defconst imp--feature-replace-rx
   (list
@@ -358,62 +274,6 @@ FEATURE should be:
 
 FEATURE will be normalized, then converted into a single symbol."
   (imp--feature-symbol (apply #'imp-feature-join feature)))
-;; (imp-feature-normalize :imp 'test 'symbols)
-;; (imp-feature-normalize '(:imp test symbols))
-;; (imp-feature-normalize '(':imp 'test 'symbols))
-;; (imp-feature-normalize '(:imp test) 'symbols)
-;; (imp-feature-normalize '(:imp provide))
-;; (imp-feature-normalize :imp 'provide)
-;; (imp-feature-normalize :imp)
-;; (imp-feature-normalize '(((:imp))) '((provide)))
-;; (imp-feature-normalize :imp 'test?-xx:y::z '+!@$%^&*| 'symbols)
 
-
-;;------------------------------------------------------------------------------
-;; Feature Getters & Setters
-;;------------------------------------------------------------------------------
-
-(defun imp--feature-add (&rest feature)
-  "Add the NORMALIZED features to the `imp-features' tree.
-
-NORMALIZED must already be a normalized (by `imp-feature-normalize') symbol."
-  ;; (imp--debug "imp--feature-add" "Adding to imp-features...")
-  ;; (imp--debug "imp--feature-add" "  feature: %S" normalized)
-  ;; (imp--debug "imp--feature-add" "imp-features before:\n%s"
-  ;;                 (pp-to-string imp-features))
-
-  (let ((symbols (imp-feature-split feature :symbols)))
-    ;; Add normalized features to `imp-features' tree & set updated tree back
-    ;; to `imp-features'.
-    (imp--tree-update symbols nil imp-features)
-
-    ;; (imp--debug "imp--feature-add" "imp-features after:\n%s"
-    ;;             (pp-to-string imp-features))
-
-    ;; Not sure what to return, but the updated features seems decent enough.
-    imp-features))
-;; (setq imp-features nil)
-;; (imp--feature-add '(foo bar))
-;; imp-features
-;; (imp--feature-add '(imp or something here))
-;; (imp--alist-get-value 'imp imp-features)
-;; (imp--tree-contains? '(imp) imp-features)
-;; (imp--tree-contains? '(imp or something) imp-features)
-
-
-(defun imp--feature-get-tree (&rest feature)
-  "Get full tree of features that contains FEATURE from `imp-features'."
-  (imp--tree-key-exists? (apply #'imp-feature-first feature) imp-features))
-;; (imp--feature-get-tree 'imp)
-
-
-(defun imp--feature-delete (&rest feature)
-  "Remove the NORMALIZED feature, and all subfeatures, from `imp-features'."
-  (imp--tree-delete (imp-feature-split feature :symbols) imp-features))
-;; (pp imp-features)
-;; (imp--feature-delete 'foo/bar)
-
-
-;;------------------------------------------------------------------------------
-;; The End.
-;;------------------------------------------------------------------------------
+(provide 'imp:/provide)
+;;; feature.el ends here

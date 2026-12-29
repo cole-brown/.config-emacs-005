@@ -9,16 +9,6 @@
 (load (expand-file-name "path.el" (file-name-directory (or load-file-name buffer-file-name)))
       nil 'nomessage)
 
-(let ((imp-features nil)
-      (features features))
-  (imp-path-test--load "parser.el")
-  (imp-path-test--load "tree.el")
-  (imp-path-test--load "provide.el")
-  (imp-path-test--load "timing-mode.el")
-  (imp-path-test--load "timing.el")
-  (imp-path-test--load "load.el")
-  (imp-path-test--load "mux.el"))
-
 (ert-deftest imp-path-test:/migration/rooted-and-unrooted-features ()
   (let ((imp-roots '((test "/tmp/imp-path-root/"))))
     (should (equal (imp-path-of-feature 'test:/alpha/beta)

@@ -30,11 +30,11 @@
 ;; (imp-path-root-set 'example "/path/to/example")
 ;; (imp example:/tools)
 ;;
-;; Provide a feature to both imp and Emacs.
-;; (imp-provide example:/tools)
+;; Provide a literal feature to Emacs.
+;; (provide 'example:/tools)
 ;;
 ;; Check a dependency without loading it.
-;; (imp-feature? 'example:/tools)       ; Return nil if missing.
+;; (featurep 'example:/tools)           ; Return nil if missing.
 ;; (imp-feature-assert 'example:/tools) ; Signal an error if missing.
 ;;
 ;;; Code:
@@ -63,54 +63,6 @@ Example:
 ;; imp-roots
 ;; (setq imp-roots nil)
 
-
-(defvar imp-features nil
-  "Features that have been loaded by `imp-provide'.
-
-It is a tree; an alist of alists of ad nauseam. Provided features are the
-leaves, and their feature names should be built from the path traversed to get
-to them.
-  - I.e. directory structures w/ files as leaves.
-
-For example:
-  '((:imp
-     (provide)
-     (load))
-    (:metasyntactic
-     (foo (bar (baz (qux (quux (quuux (quuuux (quuuuux))))))
-               (thud (grunt))
-               (bletch)
-               (fum)
-               (bongo)
-               (zot)))
-     (bazola (ztesch))
-     (fred (jim (sheila (barney))))
-     (corge (grault (flarp)))
-     (zxc (spqr (wombat)))
-     (shme)
-     (spam (eggs))
-     (snork)
-     (blarg (wibble))
-     (toto (titi (tata (tutu))))
-     (pippo (pluto (paperino)))
-     (aap (noot (mies)))
-     (oogle (foogle (boogle (zork (gork (bork)))))))
-    (:pinky (narf (zort (poit (egad (troz (fiddely-posh))))))))
-    - is a tree with 3 'roots':
-      - :imp
-        - provide
-        - load
-      - :metasyntactic
-        - ...
-      - :pinky
-        - ...")
-;; imp-features
-;; (setq imp-features nil)
-
-
-;;------------------------------------------------------------------------------
-;; Function for to Load our own Files...
-;;------------------------------------------------------------------------------
 
 (cl-flet ((imp--init-load (path-relative)
             ;; Given PATH-RELATIVE, find the absolute path and load the file.
@@ -154,13 +106,11 @@ For example:
   ;;------------------------------
   (imp--init-load "parser")
   (imp--init-load "list")
-  (imp--init-load "tree")
   (imp--init-load "feature")
   (imp--init-load "path")
   (imp--init-load "mux")
   (imp--init-load "timing-mode")
   (imp--init-load "timing")
-  (imp--init-load "provide")
   (imp--init-load "load")
   (imp--init-load "package"))
 
@@ -168,5 +118,5 @@ For example:
 ;;------------------------------------------------------------------------------
 ;; The End.
 ;;------------------------------------------------------------------------------
-(imp-provide imp)
+(provide 'imp)
 ;;; imp/init.el ends here
