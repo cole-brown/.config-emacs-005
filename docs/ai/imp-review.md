@@ -2,18 +2,88 @@
 
 The feature branch for this work is `feature/imp-simplification`.
 
+## Implemented API
+
+The [package](../../source/core/packages/imp/) now has 860 lines across nine
+top-level Elisp files. It runs on stock Emacs 30.2. Start with the
+[`imp` macro](../../source/core/packages/imp/load.el) for declaration syntax
+and [`imp-resolve-file`](../../source/core/packages/imp/path.el) for file lookup.
+
+Every keyword takes one explicit value. The macro checks syntax and emits
+Elisp. It leaves caller expressions, file lookup and feature checks to runtime.
+
+1. `:if` and `:when` require a true value. `:unless` and `:disabled` require
+   a false value to proceed. Guards short-circuit in declaration order.
+   A literal `:disabled t` removes the whole declaration during expansion.
+2. Each `:after SYMBOL` wraps the load in `with-eval-after-load`. Repeating it
+   waits for **all** named features. Only `:after`, `:if`, `:when` and `:unless`
+   can repeat. Use ordinary Elisp for more complex conditions.
+3. When the load is due, `:path` evaluates once to a file or base directory.
+   A bare variable such as `root` has its ordinary Elisp meaning. Use `./`
+   for the current file's directory and `:/` for a registered root. Prefer
+   a registered root for deferred loads, as the current file can change.
+   Use `:mux hash` with `imp-mux-path` for host-specific lookup. The literal
+   values `t` and `nil` enable and disable this lookup.
+4. `:optional t` skips a missing file. Invalid paths and errors raised by the
+   loaded file still propagate. Once a file is found, `:root t` registers its
+   parent under the feature's first segment **before** loading. A literal
+   symbol or string can supply a different root name.
+
+Use `provide` and `featurep` with exact symbols. Providing a child leaves its
+parent unchanged. [`imp-provide-from-root`](../../source/core/packages/imp/feature.el)
+still derives a symbol from the current filename at runtime. Loading a file
+again runs it again, even if the named feature is already present.
+
+### Removing a declaration
+
+Evaluate `(macroexpand-1 '(imp user:/config/undo))` to see the load.
+
+```elisp
+(let ((imp--file (imp-resolve-file 'user:/config/undo)))
+  (when imp--file
+    (imp-timing 'user:/config/undo imp--file
+      (load imp--file nil 'nomessage 'nosuffix))))
+```
+
+To keep the same file selection without timing, keep the `load` body and
+replace the resolver with a portable path expression. For this required file
+under the `user` root, omit the suffix so Emacs still selects it at runtime.
+
+```elisp
+(load (expand-file-name "source/user/config/undo" user-emacs-directory)
+      nil 'nomessage)
+```
+
+Keep any guards and deferred forms. Remove root registration only when no
+other declaration needs it. The [loaded file](../../source/user/config/undo.el)
+continues to provide `user:/config/undo-tree` independently of the load name.
+
+### Verification
+
+All 79 ERT tests passed on Emacs 30.2 using the [command in section 7](#existing-tests).
+All nine modules byte-compiled with warnings treated as errors. An isolated
+startup using a substitute for the private configuration loaded the same
+124 user and namespaced files in the same order before and after the change.
+Both runs reported the same `undo-outer-limit` warning. The simplified startup
+no longer loads the built-in `compile` library incidentally.
+
+## Original review and agreed changes
+
+The counts, failures and implementation descriptions below refer to the
+reviewed revision. Historical source links point to that revision.
+
 Reviewed on 2026-12-28 at commit `173a792`. The review covers
-[`source/core/packages/imp/*.el`](../../source/core/packages/imp/),
-how [init.el](../../init.el) uses the package, and the recent path refactoring
+[`source/core/packages/imp/*.el`](https://github.com/cole-brown/.config-emacs-005/tree/173a792cef6d2dc0ef1f62eccff62714ab2d8eeb/source/core/packages/imp/),
+how [init.el](https://github.com/cole-brown/.config-emacs-005/blob/173a792cef6d2dc0ef1f62eccff62714ab2d8eeb/init.el) uses the package, and the recent path refactoring
 in `287fdbc^..e218b8e`.
 
 **Reduce `imp` to a small amount of syntax for loading files, a runtime path
 resolver, and optional startup instrumentation.** Emacs already provides most
 of the remaining functionality.
 
-The current implementation is 6,074 lines across 17 files. A substantial
+The reviewed implementation is 6,074 lines across 17 files. A substantial
 portion implements abstractions that init barely uses. The recent
-[`path.el`](../../source/core/packages/imp/path.el) refactoring is a good model
+[`path.el`](https://github.com/cole-brown/.config-emacs-005/blob/173a792cef6d2dc0ef1f62eccff62714ab2d8eeb/source/core/packages/imp/path.el) refactoring is a good model
 for the rest of the package.
 
 The design goals are to use only standard Elisp shipped with Emacs 30.2, do
@@ -24,8 +94,8 @@ standard Elisp expressions.
 
 ## 1. How init actually uses `imp`
 
-[init.el](../../init.el#L42) loads `imp`, registers the `user` root, and wraps
-most of startup in [`imp-timing`](../../init.el#L98). It loads the package
+[init.el](https://github.com/cole-brown/.config-emacs-005/blob/173a792cef6d2dc0ef1f62eccff62714ab2d8eeb/init.el#L42) loads `imp`, registers the `user` root, and wraps
+most of startup in [`imp-timing`](https://github.com/cole-brown/.config-emacs-005/blob/173a792cef6d2dc0ef1f62eccff62714ab2d8eeb/init.el#L98). It loads the package
 configuration, the namespaced libraries, the external `secret.d` init, and
 user configuration. The namespaced libraries register their own roots and
 load files in dependency order.
@@ -74,20 +144,20 @@ configuration.
 | `:stats` / `:statistics` | Incomplete implementation | Remove              |
 
 Commit `b8720ed` confirms that the external `secret.d` init uses multiplexing.
-The [caller-relative mux test](../../source/core/packages/imp/test/path-callers.el#L236)
+The [caller-relative mux test](https://github.com/cole-brown/.config-emacs-005/blob/173a792cef6d2dc0ef1f62eccff62714ab2d8eeb/source/core/packages/imp/test/path-callers.el#L236)
 exercises that use with `:optional`. Preserve this behavior despite its absence
 from the checked-in declarations.
 
 ### Loading a file and providing a feature are separate operations
 
-For example, [init.el](../../init.el#L261) loads the undo configuration with
+For example, [init.el](https://github.com/cole-brown/.config-emacs-005/blob/173a792cef6d2dc0ef1f62eccff62714ab2d8eeb/init.el#L261) loads the undo configuration with
 the following declaration.
 
 ```elisp
 (imp user:/config/undo)
 ```
 
-The [loaded file](../../source/user/config/undo.el#L157) ends with a different
+The [loaded file](https://github.com/cole-brown/.config-emacs-005/blob/173a792cef6d2dc0ef1f62eccff62714ab2d8eeb/source/user/config/undo.el#L157) ends with a different
 feature name.
 
 ```elisp
@@ -142,8 +212,8 @@ keyword. Keep the common case unchanged.
 ```
 
 Write flags with an explicit value, including `:root t`, `:optional t` and
-`:disabled t`. Both [`namespaced`](../../init.el#L139) and
-[`secret.d`](../../init.el#L221) currently use bare `:root`. Use `:root t`
+`:disabled t`. Both [`namespaced`](https://github.com/cole-brown/.config-emacs-005/blob/173a792cef6d2dc0ef1f62eccff62714ab2d8eeb/init.el#L139) and
+[`secret.d`](https://github.com/cole-brown/.config-emacs-005/blob/173a792cef6d2dc0ef1f62eccff62714ab2d8eeb/init.el#L221) currently use bare `:root`. Use `:root t`
 to register the first segment of the feature name as the root.
 
 ```elisp
@@ -163,7 +233,7 @@ root lookup and file access until runtime. Report unknown keywords and
 missing values directly, distinguishing an omitted value from an explicit
 `nil`. Reject duplicate `:root` and `:path` values with a clear error. Preserve
 the repeated `:after` declarations in
-[Zenburn](../../source/user/config/theme/zenburn/init.el#L86), where both
+[Zenburn](https://github.com/cole-brown/.config-emacs-005/blob/173a792cef6d2dc0ef1f62eccff62714ab2d8eeb/source/user/config/theme/zenburn/init.el#L86), where both
 dependencies must load.
 
 #### Documentation and migration
@@ -190,9 +260,9 @@ migration plan because its mux declaration may still use a bare `:optional`.
 `featurep` as the sole way to register and check features. Keep `imp-roots`
 for path resolution.
 
-[`tree.el`](../../source/core/packages/imp/tree.el),
-[`feature.el`](../../source/core/packages/imp/feature.el) and
-[`provide.el`](../../source/core/packages/imp/provide.el) maintain two
+[`tree.el`](https://github.com/cole-brown/.config-emacs-005/blob/173a792cef6d2dc0ef1f62eccff62714ab2d8eeb/source/core/packages/imp/tree.el),
+[`feature.el`](https://github.com/cole-brown/.config-emacs-005/blob/173a792cef6d2dc0ef1f62eccff62714ab2d8eeb/source/core/packages/imp/feature.el) and
+[`provide.el`](https://github.com/cole-brown/.config-emacs-005/blob/173a792cef6d2dc0ef1f62eccff62714ab2d8eeb/source/core/packages/imp/provide.el) maintain two
 representations of provided features, `imp-features` and Emacs's `features`.
 Every normal `imp-provide` updates both.
 
@@ -220,7 +290,7 @@ explicit provide. I found no need for implicit parent availability in the
 checked-in configuration.
 
 During implementation, replace the
-[imp-only assertion test](../../source/core/packages/imp/test/feature.el#L23)
+[imp-only assertion test](https://github.com/cole-brown/.config-emacs-005/blob/173a792cef6d2dc0ef1f62eccff62714ab2d8eeb/source/core/packages/imp/test/feature.el#L23)
 with a regression test for exact feature checks. After providing
 `example:/child`, an assertion for the child should pass. An assertion for
 `example` should fail until the parent is explicitly provided.
@@ -236,7 +306,7 @@ checked-in init. A feature has one literal Emacs symbol as its name.
 Registering a root changes where `imp` looks for files. It should never
 change which symbol `provide` registers or `featurep` checks.
 
-The same [normalization machinery](../../source/core/packages/imp/feature.el#L106)
+The same [normalization machinery](https://github.com/cole-brown/.config-emacs-005/blob/173a792cef6d2dc0ef1f62eccff62714ab2d8eeb/source/core/packages/imp/feature.el#L106)
 handles all of the following.
 
 - Flattening arbitrary nested lists.
@@ -263,17 +333,17 @@ or `example/child` depending on whether `example` has a registered root.
 | Derive a feature from a file | All 23 `imp-provide-from-root` calls use `user`                                         | Build `user:/…` from the root and relative filename without the extension.                                       |
 
 Check the resulting names before migrating the multi-argument calls.
-For example, [`(imp-provide buffer region)`](../../source/core/packages/namespaced/buffer/region.el#L157)
+For example, [`(imp-provide buffer region)`](https://github.com/cole-brown/.config-emacs-005/blob/173a792cef6d2dc0ef1f62eccff62714ab2d8eeb/source/core/packages/namespaced/buffer/region.el#L157)
 provides `buffer:/region`. With the roots registered by the checked-in init,
-[`(imp-provide art box)`](../../source/user/art/box.el#L562) provides
+[`(imp-provide art box)`](https://github.com/cole-brown/.config-emacs-005/blob/173a792cef6d2dc0ef1f62eccff62714ab2d8eeb/source/user/art/box.el#L562) provides
 `art/box` because `art` has no registered root. Inserting `:/` everywhere
 would silently rename that feature.
 
 Handle the remaining special cases at their callers. Use `(featurep 'dlv)`
-for [Taskspace's `(imp-provided? :dlv)`](../../source/user/packages/taskspace/group.el#L357).
+for [Taskspace's `(imp-provided? :dlv)`](https://github.com/cole-brown/.config-emacs-005/blob/173a792cef6d2dc0ef1f62eccff62714ab2d8eeb/source/user/packages/taskspace/group.el#L357).
 Removing the redundant `imp-timing` wrappers in
-[Namespaced](../../source/core/packages/namespaced/init.el#L27) and
-[Org](../../source/user/mode/org/init.el#L24) also eliminates the special
+[Namespaced](https://github.com/cole-brown/.config-emacs-005/blob/173a792cef6d2dc0ef1f62eccff62714ab2d8eeb/source/core/packages/namespaced/init.el#L27) and
+[Org](https://github.com/cole-brown/.config-emacs-005/blob/173a792cef6d2dc0ef1f62eccff62714ab2d8eeb/source/user/mode/org/init.el#L24) also eliminates the special
 timing labels `:namespaced` and `'(user mode org)`.
 
 Once those callers are migrated, drop recursive flattening, automatic
@@ -286,7 +356,7 @@ so distinct names stay distinct.
 `provide` directly for literal feature names. Keep `imp-provide-from-root`
 for files that derive their feature name from their location.
 
-[`imp--provide-parse`](../../source/core/packages/imp/provide.el#L34) checks
+[`imp--provide-parse`](https://github.com/cole-brown/.config-emacs-005/blob/173a792cef6d2dc0ef1f62eccff62714ab2d8eeb/source/core/packages/imp/provide.el#L34) checks
 whether symbols are bound, retrieves variable values, calls functions and
 evaluates arbitrary forms. I reproduced this behavior.
 
@@ -322,13 +392,13 @@ That leaves a single value-producing function to replace when removing `imp`.
 
 ### E. There are two dependency-delay implementations
 
-[`imp--after` and `imp--after-once`](../../source/core/packages/imp/load.el#L465)
-and [`imp-eval-after`](../../source/core/packages/imp/package.el#L95) support
+[`imp--after` and `imp--after-once`](https://github.com/cole-brown/.config-emacs-005/blob/173a792cef6d2dc0ef1f62eccff62714ab2d8eeb/source/core/packages/imp/load.el#L465)
+and [`imp-eval-after`](https://github.com/cole-brown/.config-emacs-005/blob/173a792cef6d2dc0ef1f62eccff62714ab2d8eeb/source/core/packages/imp/package.el#L95) support
 overlapping combinations of `:and`, `:all`, `:or`, and `:any`, with different
 expansion strategies and execution semantics.
 
 The actual usage is considerably simpler. In
-[buffer/init.el](../../source/core/packages/namespaced/buffer/init.el#L69),
+[buffer/init.el](https://github.com/cole-brown/.config-emacs-005/blob/173a792cef6d2dc0ef1f62eccff62714ab2d8eeb/source/core/packages/namespaced/buffer/init.el#L69),
 the current declaration is as follows.
 
 ```elisp
@@ -336,7 +406,7 @@ the current declaration is as follows.
   :after hydra)
 ```
 
-It could use the standard Elisp form directly.
+Keep this shorthand and generate the equivalent standard Elisp wrapper.
 
 ```elisp
 (with-eval-after-load 'hydra
@@ -344,7 +414,7 @@ It could use the standard Elisp form directly.
 ```
 
 The two declarations in
-[zenburn/init.el](../../source/user/config/theme/zenburn/init.el#L86)
+[zenburn/init.el](https://github.com/cole-brown/.config-emacs-005/blob/173a792cef6d2dc0ef1f62eccff62714ab2d8eeb/source/user/config/theme/zenburn/init.el#L86)
 could share a pair of guards.
 
 ```elisp
@@ -355,7 +425,7 @@ could share a pair of guards.
 ```
 
 The single `imp-eval-after` in
-[completion.el](../../source/user/config/completion.el#L735) could use the
+[completion.el](https://github.com/cole-brown/.config-emacs-005/blob/173a792cef6d2dc0ef1f62eccff62714ab2d8eeb/source/user/config/completion.el#L735) could use the
 same pattern for `embark` and `which-key`.
 
 This eliminates an entire subsystem and makes the execution order immediately
@@ -455,7 +525,7 @@ to generate a very small expansion.
 
 ## 4. Timing deserves separate treatment
 
-At 1,116 lines, [timing.el](../../source/core/packages/imp/timing.el) is the
+At 1,116 lines, [timing.el](https://github.com/cole-brown/.config-emacs-005/blob/173a792cef6d2dc0ef1f62eccff62714ab2d8eeb/source/core/packages/imp/timing.el) is the
 largest file. Retain the timing functionality. The recent commits improving
 the statistics buffer, highlighting, deferred package reporting and failure
 summary suggest that this is actively useful.
@@ -468,7 +538,7 @@ Separate three responsibilities.
 
 ### Confirmed issue — duplicated macro bodies
 
-[`imp-timing`](../../source/core/packages/imp/timing.el#L494) effectively
+[`imp-timing`](https://github.com/cole-brown/.config-emacs-005/blob/173a792cef6d2dc0ef1f62eccff62714ab2d8eeb/source/core/packages/imp/timing.el#L494) effectively
 expands into the following structure.
 
 ```elisp
@@ -510,7 +580,7 @@ make the lifetime of timing state much easier to reason about.
 - Remove commented-out statistics implementations.
 - Remove skip reporting for already-provided features if that behavior remains unsupported.
 - Remove redundant inner `imp-timing` wrappers where the enclosing `imp` load
-  already times the file. Keep the [outer startup timer](../../init.el#L98)
+  already times the file. Keep the [outer startup timer](https://github.com/cole-brown/.config-emacs-005/blob/173a792cef6d2dc0ef1f62eccff62714ab2d8eeb/init.el#L98)
   to measure the full init sequence.
 
 Keep the `use-package` integration isolated. Its advice on `display-warning`
@@ -519,27 +589,27 @@ need maintenance independently of the loader.
 
 ## 5. File-by-file review
 
-All files below are in [`source/core/packages/imp/`](../../source/core/packages/imp/).
+All files below are in [`source/core/packages/imp/`](https://github.com/cole-brown/.config-emacs-005/tree/173a792cef6d2dc0ef1f62eccff62714ab2d8eeb/source/core/packages/imp/).
 
 | File | Lines | Recommendation | Findings |
 |---|---:|---|---|
-| [debug.el](../../source/core/packages/imp/debug.el) | 208 | **Simplify heavily** | A debug variable, initialization expression, logging function and toggle should suffice. `imp--debug-newline` references the nonexistent `imp-debugging?`. |
-| [error.el](../../source/core/packages/imp/error.el) | 54 | **Keep** | The error hierarchy and `imp-ignore-errors` are useful and understandable. Reduce coupling to the output formatter. |
-| [feature.el](../../source/core/packages/imp/feature.el) | 419 | **Rewrite** | Use literal feature symbols and `featurep`. Remove tree management, recursive normalization, punctuation filtering and redundant conversions. |
-| [fundamental.el](../../source/core/packages/imp/fundamental.el) | 79 | **Delete** | Both string helpers appear unused. The remaining unquote helper becomes unnecessary with literal syntax. |
-| [init.el](../../source/core/packages/imp/init.el) | 172 | **Simplify** | Compute the package directory once, load the required files with `dolist`, remove tree documentation and unnecessary dependencies. The fallback error at line 129 has a missing format argument. |
-| [list.el](../../source/core/packages/imp/list.el) | 250 | **Delete** | Prefer `alist-get`, `assq`, `setf`, `plist-get` and ordinary list operations. The mutation macros introduce unnecessary `eval` and `set` behavior. |
-| [load.el](../../source/core/packages/imp/load.el) | 668 | **Rewrite** | Keep the public declaration and runtime loading semantics. Remove generic keyword dispatch, aliases, sorting, merging, dormant implementations and dependency scheduling. |
-| [mux.el](../../source/core/packages/imp/mux.el) | 269 | **Simplify** | Preserve the existing system identifiers and caller-relative lookup. Remove generic expression evaluation and unnecessary configuration of the identifier format. |
-| [output.el](../../source/core/packages/imp/output.el) | 171 | **Simplify heavily** | The configurable sink framework, nested caller formatting and calculated prefix alignment seem excessive for two actively used levels. |
-| [package.el](../../source/core/packages/imp/package.el) | 202 | **Split responsibilities** | Keep the `use-package` timing integration independently. Replace `imp-eval-after` with standard Elisp at its single caller. |
-| [parser.el](../../source/core/packages/imp/parser.el) | 305 | **Delete** | Most of the parser exists to support the generic keyword architecture. Move the few necessary syntax checks into `load.el`. |
-| [path.el](../../source/core/packages/imp/path.el) | 550 | **Keep and refine** | Good macro-expansion model. Simplify root storage and feature resolution after removing the feature tree. Fix relative-path matching. |
-| [provide.el](../../source/core/packages/imp/provide.el) | 150 | **Rewrite** | Delete `imp-provide` and use `provide` directly. Keep `imp-provide-from-root`. Remove the second registry and broad unprovide behavior. |
-| [settings.el](../../source/core/packages/imp/settings.el) | 223 | **Reduce or distribute** | Remove parser customization, unused options, keyword ordering and merge configuration. Keep meaningful user-facing timing and debug settings near their implementations. |
-| [test.el](../../source/core/packages/imp/test.el) | 544 | **Delete** | Legacy test loader, outside the startup chain. References removed helpers, contains free variables and resolves paths during expansion. Current ERT tests provide a better approach. |
-| [timing.el](../../source/core/packages/imp/timing.el) | 1,116 | **Keep and split** | Preserve the statistics functionality. Simplify instrumentation and rendering, fix nested state management and avoid duplicated macro bodies. |
-| [tree.el](../../source/core/packages/imp/tree.el) | 694 | **Delete** | Entire subsystem becomes unnecessary when Emacs owns the feature registry. |
+| [debug.el](https://github.com/cole-brown/.config-emacs-005/blob/173a792cef6d2dc0ef1f62eccff62714ab2d8eeb/source/core/packages/imp/debug.el) | 208 | **Simplify heavily** | A debug variable, initialization expression, logging function and toggle should suffice. `imp--debug-newline` references the nonexistent `imp-debugging?`. |
+| [error.el](https://github.com/cole-brown/.config-emacs-005/blob/173a792cef6d2dc0ef1f62eccff62714ab2d8eeb/source/core/packages/imp/error.el) | 54 | **Keep** | The error hierarchy and `imp-ignore-errors` are useful and understandable. Reduce coupling to the output formatter. |
+| [feature.el](https://github.com/cole-brown/.config-emacs-005/blob/173a792cef6d2dc0ef1f62eccff62714ab2d8eeb/source/core/packages/imp/feature.el) | 419 | **Rewrite** | Use literal feature symbols and `featurep`. Remove tree management, recursive normalization, punctuation filtering and redundant conversions. |
+| [fundamental.el](https://github.com/cole-brown/.config-emacs-005/blob/173a792cef6d2dc0ef1f62eccff62714ab2d8eeb/source/core/packages/imp/fundamental.el) | 79 | **Delete** | Both string helpers appear unused. The remaining unquote helper becomes unnecessary with literal syntax. |
+| [init.el](https://github.com/cole-brown/.config-emacs-005/blob/173a792cef6d2dc0ef1f62eccff62714ab2d8eeb/source/core/packages/imp/init.el) | 172 | **Simplify** | Compute the package directory once, load the required files with `dolist`, remove tree documentation and unnecessary dependencies. The fallback error at line 129 has a missing format argument. |
+| [list.el](https://github.com/cole-brown/.config-emacs-005/blob/173a792cef6d2dc0ef1f62eccff62714ab2d8eeb/source/core/packages/imp/list.el) | 250 | **Delete** | Prefer `alist-get`, `assq`, `setf`, `plist-get` and ordinary list operations. The mutation macros introduce unnecessary `eval` and `set` behavior. |
+| [load.el](https://github.com/cole-brown/.config-emacs-005/blob/173a792cef6d2dc0ef1f62eccff62714ab2d8eeb/source/core/packages/imp/load.el) | 668 | **Rewrite** | Keep the public declaration and runtime loading semantics. Remove generic keyword dispatch, aliases, sorting, merging, dormant implementations and dependency scheduling. |
+| [mux.el](https://github.com/cole-brown/.config-emacs-005/blob/173a792cef6d2dc0ef1f62eccff62714ab2d8eeb/source/core/packages/imp/mux.el) | 269 | **Simplify** | Preserve the existing system identifiers and caller-relative lookup. Remove generic expression evaluation and unnecessary configuration of the identifier format. |
+| [output.el](https://github.com/cole-brown/.config-emacs-005/blob/173a792cef6d2dc0ef1f62eccff62714ab2d8eeb/source/core/packages/imp/output.el) | 171 | **Simplify heavily** | The configurable sink framework, nested caller formatting and calculated prefix alignment seem excessive for two actively used levels. |
+| [package.el](https://github.com/cole-brown/.config-emacs-005/blob/173a792cef6d2dc0ef1f62eccff62714ab2d8eeb/source/core/packages/imp/package.el) | 202 | **Split responsibilities** | Keep the `use-package` timing integration independently. Replace `imp-eval-after` with standard Elisp at its single caller. |
+| [parser.el](https://github.com/cole-brown/.config-emacs-005/blob/173a792cef6d2dc0ef1f62eccff62714ab2d8eeb/source/core/packages/imp/parser.el) | 305 | **Delete** | Most of the parser exists to support the generic keyword architecture. Move the few necessary syntax checks into `load.el`. |
+| [path.el](https://github.com/cole-brown/.config-emacs-005/blob/173a792cef6d2dc0ef1f62eccff62714ab2d8eeb/source/core/packages/imp/path.el) | 550 | **Keep and refine** | Good macro-expansion model. Simplify root storage and feature resolution after removing the feature tree. Fix relative-path matching. |
+| [provide.el](https://github.com/cole-brown/.config-emacs-005/blob/173a792cef6d2dc0ef1f62eccff62714ab2d8eeb/source/core/packages/imp/provide.el) | 150 | **Rewrite** | Delete `imp-provide` and use `provide` directly. Keep `imp-provide-from-root`. Remove the second registry and broad unprovide behavior. |
+| [settings.el](https://github.com/cole-brown/.config-emacs-005/blob/173a792cef6d2dc0ef1f62eccff62714ab2d8eeb/source/core/packages/imp/settings.el) | 223 | **Reduce or distribute** | Remove parser customization, unused options, keyword ordering and merge configuration. Keep meaningful user-facing timing and debug settings near their implementations. |
+| [test.el](https://github.com/cole-brown/.config-emacs-005/blob/173a792cef6d2dc0ef1f62eccff62714ab2d8eeb/source/core/packages/imp/test.el) | 544 | **Delete** | Legacy test loader, outside the startup chain. References removed helpers, contains free variables and resolves paths during expansion. Current ERT tests provide a better approach. |
+| [timing.el](https://github.com/cole-brown/.config-emacs-005/blob/173a792cef6d2dc0ef1f62eccff62714ab2d8eeb/source/core/packages/imp/timing.el) | 1,116 | **Keep and split** | Preserve the statistics functionality. Simplify instrumentation and rendering, fix nested state management and avoid duplicated macro bodies. |
+| [tree.el](https://github.com/cole-brown/.config-emacs-005/blob/173a792cef6d2dc0ef1f62eccff62714ab2d8eeb/source/core/packages/imp/tree.el) | 694 | **Delete** | Entire subsystem becomes unnecessary when Emacs owns the feature registry. |
 
 The five files marked for deletion total **1,872 lines**, approximately 31%
 of the package. Their remaining necessary functionality is small enough to
@@ -549,7 +619,7 @@ absorb into other files after changing the design.
 
 ### `imp-path-relative` treats directory names as regular expressions
 
-[path.el:521](../../source/core/packages/imp/path.el#L521) uses this expression.
+[path.el:521](https://github.com/cole-brown/.config-emacs-005/blob/173a792cef6d2dc0ef1f62eccff62714ab2d8eeb/source/core/packages/imp/path.el#L521) uses this expression.
 
 ```elisp
 (replace-regexp-in-string root "" path :fixedcase :literal)
@@ -572,7 +642,7 @@ the directory separator at the end of the prefix.
 
 ### `imp-unprovide` is overly broad
 
-[provide.el:92](../../source/core/packages/imp/provide.el#L92) removes features
+[provide.el:92](https://github.com/cole-brown/.config-emacs-005/blob/173a792cef6d2dc0ef1f62eccff62714ab2d8eeb/source/core/packages/imp/provide.el#L92) removes features
 sharing the same root from Emacs's global `features` list.
 
 Some root names overlap with standard Emacs libraries, including `package`
@@ -587,14 +657,14 @@ I found the following during byte compilation and isolated execution.
 
 | Location | Problem |
 |---|---|
-| [debug.el:116](../../source/core/packages/imp/debug.el#L116) | Incorrect variable name `imp-debugging?`. |
-| [init.el:129](../../source/core/packages/imp/init.el#L129) | Missing argument for `%s`. |
-| [list.el:160,204](../../source/core/packages/imp/list.el#L160) | Uses `typeof` instead of `type-of`. |
-| [tree.el:384,558](../../source/core/packages/imp/tree.el#L384) | Same `typeof` problem. |
-| [load.el:334](../../source/core/packages/imp/load.el#L334) | Invalid mux arguments can produce `void-function which-function`. |
-| [mux.el:101](../../source/core/packages/imp/mux.el#L101) | References an unbound `hash` variable. |
-| [mux.el:181](../../source/core/packages/imp/mux.el#L181) | `called-interactively-p` is called without its required argument. |
-| [test.el:464](../../source/core/packages/imp/test.el#L464) | Calls the removed `imp--path-filename` function. |
+| [debug.el:116](https://github.com/cole-brown/.config-emacs-005/blob/173a792cef6d2dc0ef1f62eccff62714ab2d8eeb/source/core/packages/imp/debug.el#L116) | Incorrect variable name `imp-debugging?`. |
+| [init.el:129](https://github.com/cole-brown/.config-emacs-005/blob/173a792cef6d2dc0ef1f62eccff62714ab2d8eeb/source/core/packages/imp/init.el#L129) | Missing argument for `%s`. |
+| [list.el:160,204](https://github.com/cole-brown/.config-emacs-005/blob/173a792cef6d2dc0ef1f62eccff62714ab2d8eeb/source/core/packages/imp/list.el#L160) | Uses `typeof` instead of `type-of`. |
+| [tree.el:384,558](https://github.com/cole-brown/.config-emacs-005/blob/173a792cef6d2dc0ef1f62eccff62714ab2d8eeb/source/core/packages/imp/tree.el#L384) | Same `typeof` problem. |
+| [load.el:334](https://github.com/cole-brown/.config-emacs-005/blob/173a792cef6d2dc0ef1f62eccff62714ab2d8eeb/source/core/packages/imp/load.el#L334) | Invalid mux arguments can produce `void-function which-function`. |
+| [mux.el:101](https://github.com/cole-brown/.config-emacs-005/blob/173a792cef6d2dc0ef1f62eccff62714ab2d8eeb/source/core/packages/imp/mux.el#L101) | References an unbound `hash` variable. |
+| [mux.el:181](https://github.com/cole-brown/.config-emacs-005/blob/173a792cef6d2dc0ef1f62eccff62714ab2d8eeb/source/core/packages/imp/mux.el#L181) | `called-interactively-p` is called without its required argument. |
+| [test.el:464](https://github.com/cole-brown/.config-emacs-005/blob/173a792cef6d2dc0ef1f62eccff62714ab2d8eeb/source/core/packages/imp/test.el#L464) | Calls the removed `imp--path-filename` function. |
 
 Many of these disappear naturally when the corresponding abstractions are
 removed.
@@ -632,7 +702,7 @@ emacs -Q --batch -l test/path-callers.el -l test/feature.el -l test/package-timi
 | Passed | 74 |
 | Failed | 3 |
 
-All three failures are in [test/path.el:359–387](../../source/core/packages/imp/test/path.el#L359-L387)
+All three failures are in [test/path.el:359–387](https://github.com/cole-brown/.config-emacs-005/blob/173a792cef6d2dc0ef1f62eccff62714ab2d8eeb/source/core/packages/imp/test/path.el#L359-L387)
 and refer to older path APIs.
 
 - `imp--path-platform-agnostic` no longer exists.
@@ -679,8 +749,9 @@ Keep the public interface deliberately small.
 ;; Loading
 (imp user:/config/undo)
 (imp ./types)
-(imp example :path some-path :root)
-(imp example :path some-path :mux :optional)
+(imp example :path some-path :root t)
+(imp example :path (imp-mux-path nil "init.el") :mux hash :optional t)
+(imp buffer:/line-hydra :after hydra)
 
 ;; Paths
 (imp-path ...)
@@ -709,7 +780,7 @@ Keep the public interface deliberately small.
 | 1 | Repair stale tests and add regression coverage | Establish a trustworthy baseline. |
 | 2 | Migrate literal feature names to `provide` and delete `imp-provide` | Preserve existing names and make feature identity predictable. |
 | 3 | Remove `imp-features` and `tree.el` | Eliminate the largest unnecessary abstraction. |
-| 4 | Replace the four deferred configuration sites with standard Elisp | Remove both dependency scheduling implementations. |
+| 4 | Expand repeated `:after` into nested `with-eval-after-load` forms and migrate the one `imp-eval-after` caller | Keep the shorthand and let Emacs schedule the loads. |
 | 5 | Rewrite the `imp` argument parser | Reduce the supported language to actual requirements. |
 | 6 | Make `imp` expand toward ordinary `load` forms | Accomplish the removability goal. |
 | 7 | Simplify timing and package instrumentation | Preserve useful diagnostics while reducing coupling. |
